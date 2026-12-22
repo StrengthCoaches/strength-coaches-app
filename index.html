@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Strength Coaches — Leonardo Rosato & Celina Reymundo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            sc: {
+              bg: '#0b0d10',
+              card: '#14181f',
+              cardAlt: '#1a2029',
+              border: '#252c38',
+              squat: '#fff799',
+              bench: '#a4ce9a',
+              deadlift: '#e5927a',
+              accent: '#10b981',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0d10;
+      color: #f8fafc;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Spinner minimalista */
+    .spinner {
+      border: 2.5px solid rgba(255, 255, 255, 0.12);
+      border-top-color: #10b981;
+      border-radius: 9999px;
+      width: 20px;
+      height: 20px;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b0d10] text-slate-100">
+
+  <!-- ==================== PANTALLA DE CARGA INICIAL ==================== -->
+  <div id="loadingScreen" class="fixed inset-0 z-50 bg-[#0b0d10] flex flex-col items-center justify-center gap-4">
+    <div class="w-16 h-16 rounded-2xl bg-black border border-white/15 p-1.5 flex items-center justify-center overflow-hidden shadow-xl">
+      <img
+        src="Logo.jpg"
+        alt="Strength Coaches"
+        class="w-full h-full object-contain rounded-xl"
+        onerror="this.outerHTML='<span class=\'text-lg font-extrabold text-white\'>SC</span>';"
+      />
+    </div>
+    <div class="flex items-center gap-2.5 text-sm text-slate-400">
+      <div class="spinner"></div>
+      <span>Conectando con Strength Coaches...</span>
+    </div>
+  </div>
+
+  <!-- ==================== PANTALLA DE LOGIN ==================== -->
+  <div id="loginView" class="hidden fixed inset-0 z-40 bg-[#0b0d10] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="relative max-w-md w-full rounded-3xl overflow-hidden border border-[#252c38] bg-[#14181f] shadow-2xl my-auto">
+      <!-- Foto de portada -->
+      <div class="relative h-60 w-full overflow-hidden bg-black">
+        <img
+          src="LeoyCeli.JPG"
+          alt="Leonardo Rosato y Celina Reymundo"
+          class="w-full h-full object-cover object-top opacity-75"
+          onerror="this.style.display='none'; this.parentElement.classList.add('bg-gradient-to-b','from-zinc-900','to-[#14181f]');"
+        />
+        <div class="absolute inset-0 bg-gradient-to-t from-[#14181f] via-[#14181f]/50 to-transparent"></div>
+        <!-- Logo superpuesto -->
+        <div class="absolute bottom-3 left-0 right-0 flex justify-center">
+          <div class="w-20 h-20 rounded-2xl bg-black/95 border border-white/15 p-1.5 shadow-xl flex items-center justify-center overflow-hidden">
+            <img
+              src="Logo.jpg"
+              alt="Logo Strength Coaches"
+              class="w-full h-full object-contain rounded-xl"
+              onerror="this.outerHTML='<span class=\'text-xl font-extrabold tracking-tight text-white\'>SC</span>';"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Formulario de ingreso -->
+      <div class="px-6 pt-3 pb-7 space-y-5">
+        <div class="text-center">
+          <h1 class="text-2xl font-extrabold tracking-tight text-white">Strength Coaches</h1>
+          <p class="text-xs font-medium text-slate-400 mt-1">Leonardo Rosato &amp; Celina Reymundo</p>
+        </div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3.5">
+          <div>
+            <label for="loginEmail" class="block text-xs font-semibold text-slate-400 mb-1.5">Correo electrónico</label>
+            <input
+              id="loginEmail"
+              type="email"
+              required
+              autocomplete="email"
+              placeholder="tu@correo.com"
+              class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#10b981] transition-colors"
+            />
+          </div>
+          <div>
+            <label for="loginPassword" class="block text-xs font-semibold text-slate-400 mb-1.5">Contraseña</label>
+            <input
+              id="loginPassword"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#10b981] transition-colors"
+            />
+          </div>
+
+          <div id="loginError" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium"></div>
+
+          <button
+            id="loginSubmitBtn"
+            type="submit"
+            class="w-full py-3.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+          >
+            <span>Ingresar</span>
+          </button>
+        </form>
+
+        <p class="text-[11px] text-center text-slate-500">
+          Acceso exclusivo para alumnos y entrenadores autorizados.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL "SOBRE NOSOTROS" ==================== -->
+  <div id="aboutModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="relative h-52 w-full bg-black">
+        <img
+          src="LeoyCeli.JPG"
+          alt="Leonardo Rosato y Celina Reymundo"
+          class="w-full h-full object-cover object-top"
+          onerror="this.style.display='none';"
+        />
+        <div class="absolute inset-0 bg-gradient-to-t from-[#14181f] via-transparent to-black/30"></div>
+        <button
+          onclick="toggleAboutModal(false)"
+          class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center text-sm font-bold border border-white/15"
+          aria-label="Cerrar"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="p-6 -mt-6 relative space-y-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-14 h-14 rounded-2xl bg-black border border-white/15 p-1 flex-shrink-0 flex items-center justify-center overflow-hidden shadow">
+            <img
+              src="Logo.jpg"
+              alt="Logo Strength Coaches"
+              class="w-full h-full object-contain rounded-xl"
+              onerror="this.outerHTML='<span class=\'text-sm font-extrabold text-white\'>SC</span>';"
+            />
+          </div>
+          <div>
+            <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
+            <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
+          </div>
+        </div>
+        <div class="space-y-2.5 text-sm">
+          <div class="p-3 rounded-2xl bg-[#1a2029] border border-[#252c38]">
+            <p class="font-bold text-white">Leonardo Rosato</p>
+            <p class="text-xs text-slate-400 mt-0.5">Lic. en Kinesiología y Fisiatría · Entrenador de Fuerza</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-[#1a2029] border border-[#252c38]">
+            <p class="font-bold text-white">Celina Reymundo</p>
+            <p class="text-xs text-slate-400 mt-0.5">Entrenadora de Fuerza</p>
+          </div>
+        </div>
+        <button
+          onclick="toggleAboutModal(false)"
+          class="w-full py-2.5 rounded-xl bg-[#252c38] hover:bg-slate-600 text-white text-sm font-semibold transition-colors"
+        >
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL IMPORTAR JSON (ENTRENADOR) ==================== -->
+  <div id="importJsonModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Importar Rutina (JSON)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Pegá el JSON generado en el chat para cargar todos los días y ejercicios en un clic.</p>
+        </div>
+        <button onclick="toggleImportJsonModal(false)" class="w-8 h-8 rounded-full bg-[#1a2029] text-slate-300 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+
+      <textarea
+        id="importJsonInput"
+        rows="10"
+        placeholder='{ "title": "Semana 1 | Bloque 1", "start_date": "2026-12-22", "end_date": null, "days": [ ... ] }'
+        class="w-full px-3.5 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-slate-200 font-mono text-xs focus:outline-none focus:border-[#10b981]"
+      ></textarea>
+
+      <div id="importJsonError" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs"></div>
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <button onclick="toggleImportJsonModal(false)" class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-slate-300 text-sm font-semibold">Cancelar</button>
+        <button onclick="applyImportedJson()" class="px-5 py-2.5 rounded-xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] text-sm font-extrabold">Cargar en Constructor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMACIÓN ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 id="confirmTitle" class="text-lg font-bold text-white mb-2">Confirmar acción</h3>
+      <p id="confirmBody" class="text-sm text-slate-300 mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-slate-200 text-sm font-medium">Cancelar</button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-[#0b0d10] text-sm font-bold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST FLOTANTE ==================== -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden">
+    <div id="toastBox" class="bg-[#10b981] text-[#0b0d10] font-bold text-sm px-4 py-3 rounded-xl shadow-xl flex items-center gap-2">
+      <span id="toastIcon">✓</span>
+      <span id="toastMsg">Listo</span>
+    </div>
+  </div>
+
+  <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+    <!-- HEADER MINIMALISTA -->
+    <header class="sticky top-0 z-30 bg-[#0b0d10]/95 backdrop-blur border-b border-[#252c38]">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <!-- Marca + Logo -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-black border border-white/15 p-1 flex-shrink-0 flex items-center justify-center overflow-hidden shadow">
+            <img
+              src="Logo.jpg"
+              alt="Strength Coaches"
+              class="w-full h-full object-contain rounded-lg"
+              onerror="this.outerHTML='<span class=\'text-xs font-extrabold text-white\'>SC</span>';"
+            />
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight truncate">Strength Coaches</h1>
+            <p id="headerUserSubtitle" class="text-[11px] text-slate-400 leading-none mt-0.5 truncate">Cargando...</p>
+          </div>
+        </div>
+
+        <!-- Acciones derecha -->
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button
+            onclick="toggleAboutModal(true)"
+            class="w-9 h-9 rounded-xl bg-[#14181f] hover:bg-[#1a2029] border border-[#252c38] text-slate-300 hover:text-white font-bold text-sm flex items-center justify-center transition-colors"
+            title="Sobre nosotros"
+            aria-label="Sobre nosotros"
+          >
+            i
+          </button>
+          <button
+            onclick="handleSignOut()"
+            class="px-3 py-2 rounded-xl bg-[#14181f] hover:bg-rose-500/20 border border-[#252c38] hover:border-rose-500/40 text-xs font-semibold text-slate-300 hover:text-rose-200 transition-colors"
+          >
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENIDO -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5">
+
+      <!-- ==================== PANEL ENTRENADOR (role === 'coach') ==================== -->
+      <section id="coachView" class="hidden space-y-5">
+        <!-- Sub-navegación -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#252c38] pb-3">
+          <div class="flex items-center gap-2">
+            <button id="tabStudentsBtn" onclick="setCoachTab('students')" class="px-4 py-2.5 rounded-xl text-sm font-bold transition-all">
+              Mis Alumnos
+            </button>
+            <button id="tabBuilderBtn" onclick="setCoachTab('builder')" class="px-4 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              Constructor de Rutinas
+            </button>
+          </div>
+
+          <button
+            onclick="refreshCoachData()"
+            class="text-xs font-semibold text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-[#14181f] border border-[#252c38]"
+          >
+            ↻ Actualizar datos
+          </button>
+        </div>
+
+        <!-- Pestaña 1: Mis Alumnos -->
+        <div id="coachStudentsTab" class="space-y-5">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">Mis Alumnos y Marcas (1RM)</h2>
+            <p class="text-sm text-slate-400 mt-0.5">Solo ves los alumnos asignados a tu cuenta de entrenador.</p>
+          </div>
+
+          <div id="coachStudentsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Pestaña 2: Constructor de Rutinas -->
+        <div id="coachBuilderTab" class="hidden space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#14181f] border border-[#252c38] rounded-2xl p-4">
+            <div>
+              <h2 class="text-xl font-bold text-white">Constructor de Rutinas</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Armá una rutina manual, duplicá una existente o importala desde JSON.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                onclick="toggleImportJsonModal(true)"
+                class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-[#facc15] font-semibold text-sm transition-all"
+              >
+                Importar JSON
+              </button>
+              <button
+                onclick="startBlankRoutine()"
+                class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-slate-200 font-semibold text-sm transition-all"
+              >
+                + En blanco
+              </button>
+            </div>
+          </div>
+
+          <!-- Datos generales de la rutina -->
+          <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Alumno asignado</label>
+                <select id="builderStudentSelect" onchange="onBuilderStudentChange()" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981]"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Nombre del Bloque / Rutina</label>
+                <input id="builderTitle" type="text" placeholder="Ej. Bloque 1: Acumulación" oninput="builderDraft.title = this.value" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Fecha Inicio</label>
+                <input id="builderStart" type="date" onchange="builderDraft.start_date = this.value" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Fecha Fin (Opcional)</label>
+                <input id="builderEnd" type="date" onchange="builderDraft.end_date = this.value" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981]" />
+              </div>
+            </div>
+            <div id="builderStudentMeta" class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#252c38] text-xs"></div>
+          </div>
+
+          <!-- Días y Ejercicios -->
+          <div id="builderDaysContainer" class="space-y-5"></div>
+
+          <!-- Acciones inferiores -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 pb-10">
+            <button
+              onclick="addDay()"
+              class="px-5 py-3 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-white font-semibold text-sm transition-all"
+            >
+              + Agregar Día
+            </button>
+            <button
+              id="publishBtn"
+              onclick="publishRoutine()"
+              class="px-6 py-3 rounded-xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all flex items-center gap-2"
+            >
+              <span>Publicar como Rutina Activa</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VISTA ALUMNO (role === 'student') ==================== -->
+      <section id="studentView" class="hidden">
+        <div class="max-w-lg mx-auto space-y-4 pb-6">
+          <div id="studentRoutineContent" class="space-y-4"></div>
+
+          <!-- Firma minimalista al pie -->
+          <footer class="pt-6 pb-8 flex flex-col items-center justify-center gap-2.5 text-center border-t border-[#1d2330]">
+            <div class="flex items-center gap-3">
+              <img
+                src="LeoyCeli.JPG"
+                alt="Leonardo Rosato y Celina Reymundo"
+                class="w-10 h-10 rounded-full object-cover object-top border border-white/15 bg-black"
+                onerror="this.style.display='none';"
+              />
+              <div class="text-left">
+                <p class="text-xs text-slate-400 leading-snug">
+                  Planificado por <span class="text-white font-semibold">Leonardo Rosato &amp; Celina Reymundo</span>
+                </p>
+                <p class="text-[11px] text-slate-500">Strength Coaches</p>
+              </div>
+            </div>
+          </footer>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN DE SUPABASE
+    // =========================================================================
+    const SUPABASE_URL = 'https://drznvyfmbfujxmmegpgt.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_DaonEH0sGnF1ZFvsxAlVnw_097rWWZE';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // =========================================================================
+    // CONSTANTES DE MARCA Y UTILIDADES
+    // =========================================================================
+    const CATEGORY_STYLES = {
+      squat: { label: 'Sentadilla', bg: '#fff799', text: '#1a1a1a' },
+      bench: { label: 'Press Banca', bg: '#a4ce9a', text: '#1a1a1a' },
+      deadlift: { label: 'Peso Muerto', bg: '#e5927a', text: '#1a1a1a' },
+      accessory: { label: 'Accesorio', bg: '#1a2029', text: '#f8fafc' },
+    };
+
+    function roundMult(value, step) {
+      const s = Number(step) > 0 ? Number(step) : 2.5;
+      const num = Number(value);
+      if (isNaN(num) || value === '' || value === null || value === undefined) return 0;
+      return Math.round(num / s) * s;
+    }
+
+    function formatKg(val) {
+      if (val === null || val === undefined || isNaN(val)) return '—';
+      return Number.isInteger(val) ? `${val} kg` : `${Number(val.toFixed(2))} kg`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    // =========================================================================
+    // ESTADO GLOBAL EN MEMORIA
+    // =========================================================================
+    let currentUser = null;
+    let currentProfile = null;
+
+    // Estado Coach
+    let coachStudents = [];
+    let coachRoutines = [];
+    let coachLogs = [];
+    let currentCoachTab = 'students';
+    let builderDraft = createBlankDraft('');
+
+    // Estado Alumno
+    let studentRoutine = null;
+    let studentLogsMap = {}; // { [exercise_key]: { id, top_set_weight, completed_sets: [] } }
+    let activeStudentDayIndex = 0;
+    let expandedWarmups = {}; // { [exercise_key]: boolean }
+
+    function createBlankDraft(studentId) {
+      return {
+        student_id: studentId || '',
+        title: 'Nueva Rutina',
+        start_date: todayISO(),
+        end_date: '',
+        days_json: [
+          {
+            name: 'Día 1',
+            exercises: [
+              {
+                code: 'A',
+                name: 'Squat',
+                category: 'squat',
+                sets: 1,
+                reps: '4',
+                mode: 'rpe',
+                rpeTarget: '6.5',
+                refLift: 'squat',
+                percent: 75,
+                backdownPct: 10,
+                backdownSets: 3,
+                backdownReps: '4',
+                backdownRpe: '≤6.5',
+                notes: '',
+                youtube_url: '',
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    // =========================================================================
+    // UI HELPERS (MODALES, TOAST, LOADING)
+    // =========================================================================
+    let toastTimer;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = isError ? '!' : '✓';
+      box.className = `${isError ? 'bg-rose-500 text-white' : 'bg-[#10b981] text-[#0b0d10]'} font-bold text-sm px-4 py-3 rounded-xl shadow-xl flex items-center gap-2`;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function toggleAboutModal(show) {
+      document.getElementById('aboutModal').classList.toggle('hidden', !show);
+    }
+
+    function toggleImportJsonModal(show) {
+      document.getElementById('importJsonError').classList.add('hidden');
+      document.getElementById('importJsonModal').classList.toggle('hidden', !show);
+    }
+
+    let pendingConfirm = null;
+    function openConfirmModal(title, body, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmBody').textContent = body;
+      pendingConfirm = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+    function closeConfirmModal() {
+      pendingConfirm = null;
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (pendingConfirm) pendingConfirm();
+      closeConfirmModal();
+    });
+
+    function showScreen(screenId) {
+      document.getElementById('loadingScreen').classList.toggle('hidden', screenId !== 'loading');
+      document.getElementById('loginView').classList.toggle('hidden', screenId !== 'login');
+      document.getElementById('appShell').classList.toggle('hidden', screenId !== 'app');
+    }
+
+    // =========================================================================
+    // AUTENTICACIÓN SUPABASE
+    // =========================================================================
+    async function initAuth() {
+      showScreen('loading');
+      try {
+        const { data: { session }, error } = await sb.auth.getSession();
+        if (error) throw error;
+        if (session?.user) {
+          await loadUserAndRoute(session.user);
+        } else {
+          showScreen('login');
+        }
+      } catch (err) {
+        console.error('Error iniciando sesión:', err);
+        showScreen('login');
+      }
+
+      sb.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'SIGNED_OUT') {
+          currentUser = null;
+          currentProfile = null;
+          showScreen('login');
+        }
+      });
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errBox = document.getElementById('loginError');
+      const btn = document.getElementById('loginSubmitBtn');
+
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div><span>Ingresando...</span>';
+
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        await loadUserAndRoute(data.user);
+      } catch (err) {
+        let msg = 'No se pudo iniciar sesión. Verificá tu correo y contraseña.';
+        if (err.message && err.message.toLowerCase().includes('invalid login')) {
+          msg = 'Correo o contraseña incorrectos.';
+        }
+        errBox.textContent = msg;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Ingresar</span>';
+      }
+    }
+
+    async function handleSignOut() {
+      await sb.auth.signOut();
+      showToast('Sesión cerrada');
+    }
+
+    async function loadUserAndRoute(user) {
+      currentUser = user;
+      try {
+        const { data: profile, error } = await sb
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single();
+
+        if (error || !profile) {
+          throw new Error('Tu usuario aún no tiene un perfil configurado en la tabla "profiles".');
+        }
+
+        currentProfile = profile;
+        document.getElementById('headerUserSubtitle').textContent =
+          `${profile.full_name} · ${profile.role === 'coach' ? 'Entrenador' : 'Alumno'}`;
+
+        showScreen('app');
+
+        if (profile.role === 'coach') {
+          document.getElementById('coachView').classList.remove('hidden');
+          document.getElementById('studentView').classList.add('hidden');
+          await refreshCoachData();
+          setCoachTab('students');
+        } else {
+          document.getElementById('coachView').classList.add('hidden');
+          document.getElementById('studentView').classList.remove('hidden');
+          await loadStudentData();
+        }
+      } catch (err) {
+        console.error(err);
+        showScreen('login');
+        const errBox = document.getElementById('loginError');
+        errBox.textContent = err.message || 'Error al cargar el perfil de usuario.';
+        errBox.classList.remove('hidden');
+        await sb.auth.signOut();
+      }
+    }
+
+    // =========================================================================
+    // PANEL ENTRENADOR: CARGA Y GESTIÓN DE DATOS
+    // =========================================================================
+    async function refreshCoachData() {
+      try {
+        const [stuRes, rutRes, logRes] = await Promise.all([
+          sb.from('profiles').select('*').eq('coach_id', currentUser.id).order('full_name'),
+          sb.from('routines').select('*').eq('coach_id', currentUser.id).order('created_at', { ascending: false }),
+          sb.from('workout_logs').select('*'),
+        ]);
+
+        if (stuRes.error) throw stuRes.error;
+        if (rutRes.error) throw rutRes.error;
+        if (logRes.error) throw logRes.error;
+
+        coachStudents = stuRes.data || [];
+        coachRoutines = rutRes.data || [];
+        coachLogs = logRes.data || [];
+
+        if (!builderDraft.student_id && coachStudents.length > 0) {
+          builderDraft.student_id = coachStudents[0].id;
+        }
+
+        if (currentCoachTab === 'students') renderCoachStudents();
+        else renderBuilder();
+      } catch (err) {
+        console.error(err);
+        showToast('Error al cargar datos de Supabase', true);
+      }
+    }
+
+    function setCoachTab(tab) {
+      currentCoachTab = tab;
+      const stuTab = document.getElementById('coachStudentsTab');
+      const bldTab = document.getElementById('coachBuilderTab');
+      const btnStu = document.getElementById('tabStudentsBtn');
+      const btnBld = document.getElementById('tabBuilderBtn');
+
+      if (tab === 'students') {
+        stuTab.classList.remove('hidden');
+        bldTab.classList.add('hidden');
+        btnStu.className = 'px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1a2029] text-white border border-[#2f3848] transition-all';
+        btnBld.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white transition-all';
+        renderCoachStudents();
+      } else {
+        stuTab.classList.add('hidden');
+        bldTab.classList.remove('hidden');
+        btnBld.className = 'px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1a2029] text-white border border-[#2f3848] transition-all';
+        btnStu.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white transition-all';
+        renderBuilder();
+      }
+    }
+
+    async function updateStudent1RM(studentId, field, value) {
+      const payload = {};
+      payload[field] = Number(value) || 0;
+      if (field === 'rounding_step' && payload[field] <= 0) payload[field] = 2.5;
+
+      try {
+        const { error } = await sb.from('profiles').update(payload).eq('id', studentId);
+        if (error) throw error;
+        const stu = coachStudents.find((s) => s.id === studentId);
+        if (stu) stu[field] = payload[field];
+        showToast('Marca actualizada en la nube');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al guardar 1RM', true);
+      }
+    }
+
+    function getActiveRoutineForStudent(studentId) {
+      return coachRoutines.find((r) => r.student_id === studentId && r.is_active) || null;
+    }
+
+    function editStudentRoutineInBuilder(studentId) {
+      const active = getActiveRoutineForStudent(studentId);
+      if (active) {
+        builderDraft = {
+          student_id: studentId,
+          title: active.title,
+          start_date: active.start_date || todayISO(),
+          end_date: active.end_date || '',
+          days_json: JSON.parse(JSON.stringify(active.days_json || [])),
+        };
+      } else {
+        builderDraft = createBlankDraft(studentId);
+      }
+      setCoachTab('builder');
+    }
+
+    function confirmArchiveRoutine(routineId, studentName, title) {
+      openConfirmModal(
+        'Archivar / Revocar acceso',
+        `¿Seguro que querés archivar "${title}" de ${studentName}? Dejará de verla en su celular de inmediato.`,
+        async () => {
+          try {
+            const { error } = await sb
+              .from('routines')
+              .update({ is_active: false, updated_at: new Date().toISOString() })
+              .eq('id', routineId);
+            if (error) throw error;
+            showToast('Rutina archivada / acceso revocado');
+            await refreshCoachData();
+          } catch (err) {
+            console.error(err);
+            showToast('Error al archivar rutina', true);
+          }
+        }
+      );
+    }
+
+    function renderCoachStudents() {
+      const container = document.getElementById('coachStudentsList');
+
+      if (coachStudents.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-[#14181f] border border-[#252c38] rounded-3xl p-8 text-center space-y-2">
+            <p class="text-base font-bold text-white">Todavía no tenés alumnos asignados</p>
+            <p class="text-sm text-slate-400">Cuando crees alumnos en Supabase con tu <code class="text-[#10b981]">coach_id</code>, van a aparecer acá automáticamente.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = coachStudents
+        .map((stu) => {
+          const active = getActiveRoutineForStudent(stu.id);
+          let progressHtml = '';
+
+          if (active) {
+            const days = active.days_json || [];
+            let totalSets = 0;
+            let doneSets = 0;
+            const loggedWeights = [];
+
+            days.forEach((d, dIdx) => {
+              (d.exercises || []).forEach((ex, eIdx) => {
+                const key = `d${dIdx + 1}-${eIdx}`;
+                const log = coachLogs.find((l) => l.routine_id === active.id && l.exercise_key === key);
+                const bdCount = Number(ex.backdownSets) || 0;
+                const count = ex.mode === 'rpe' && bdCount > 0 ? 1 + bdCount : (Number(ex.sets) || 1);
+                totalSets += count;
+                if (log && Array.isArray(log.completed_sets)) {
+                  doneSets += log.completed_sets.filter(Boolean).length;
+                }
+                if (log && log.top_set_weight) {
+                  loggedWeights.push(`${escapeHtml(ex.name.split(' ')[0])}: <b class="text-white">${log.top_set_weight} kg</b>`);
+                }
+              });
+            });
+
+            const pct = totalSets > 0 ? Math.min(100, Math.round((doneSets / totalSets) * 100)) : 0;
+            progressHtml = `
+              <div class="bg-[#0b0d10] border border-[#252c38] rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-slate-400">Progresión registrada</span>
+                  <span class="font-extrabold text-[#10b981]">${doneSets}/${totalSets} series (${pct}%)</span>
+                </div>
+                <div class="w-full h-1.5 bg-[#1a2029] rounded-full overflow-hidden">
+                  <div class="h-full bg-[#10b981] transition-all" style="width:${pct}%"></div>
+                </div>
+                ${loggedWeights.length ? `<div class="text-[11px] text-slate-400 pt-0.5">${loggedWeights.join(' · ')}</div>` : ''}
+              </div>
+            `;
+          }
+
+          return `
+            <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-5 flex flex-col gap-4 shadow">
+              <div>
+                <h3 class="text-lg font-bold text-white">${escapeHtml(stu.full_name)}</h3>
+                <p class="text-xs text-slate-400">${escapeHtml(stu.email)}</p>
+                <div class="mt-2">
+                  ${
+                    active
+                      ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                           <span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span>
+                           ${escapeHtml(active.title)}
+                         </span>`
+                      : `<span class="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-400 border border-[#252c38]">
+                           Sin rutina activa
+                         </span>`
+                  }
+                </div>
+              </div>
+
+              ${progressHtml}
+
+              <!-- 1RM editables en línea -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div class="rounded-xl p-2.5" style="background:#fff799; color:#1a1a1a;">
+                  <label class="block text-[10px] font-extrabold uppercase opacity-75">1RM Squat</label>
+                  <input type="number" step="0.5" value="${stu.squat_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','squat_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
+                </div>
+                <div class="rounded-xl p-2.5" style="background:#a4ce9a; color:#1a1a1a;">
+                  <label class="block text-[10px] font-extrabold uppercase opacity-75">1RM Bench</label>
+                  <input type="number" step="0.5" value="${stu.bench_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','bench_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
+                </div>
+                <div class="rounded-xl p-2.5" style="background:#e5927a; color:#1a1a1a;">
+                  <label class="block text-[10px] font-extrabold uppercase opacity-75">1RM Deadlift</label>
+                  <input type="number" step="0.5" value="${stu.deadlift_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','deadlift_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
+                </div>
+                <div class="rounded-xl p-2.5 bg-[#0b0d10] border border-[#252c38]">
+                  <label class="block text-[10px] font-bold uppercase text-slate-400">Redondeo</label>
+                  <input type="number" step="0.5" value="${stu.rounding_step ?? 2.5}" onchange="updateStudent1RM('${stu.id}','rounding_step',this.value)" class="w-full mt-0.5 bg-[#1a2029] rounded-lg px-2 py-1 text-sm font-bold text-white focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
+                <button
+                  onclick="editStudentRoutineInBuilder('${stu.id}')"
+                  class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-white"
+                >
+                  ${active ? 'Editar / Nueva rutina' : '+ Asignar rutina'}
+                </button>
+                ${
+                  active
+                    ? `<button
+                         onclick="confirmArchiveRoutine('${active.id}','${escapeHtml(stu.full_name)}','${escapeHtml(active.title)}')"
+                         class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300"
+                       >
+                         Archivar / Revocar acceso
+                       </button>`
+                    : ''
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // CONSTRUCTOR DE RUTINAS E IMPORTACIÓN JSON
+    // =========================================================================
+    function renderBuilder() {
+      const stuSel = document.getElementById('builderStudentSelect');
+      stuSel.innerHTML = coachStudents
+        .map((s) => `<option value="${s.id}" ${s.id === builderDraft.student_id ? 'selected' : ''}>${escapeHtml(s.full_name)}</option>`)
+        .join('');
+
+      document.getElementById('builderTitle').value = builderDraft.title || '';
+      document.getElementById('builderStart').value = builderDraft.start_date || todayISO();
+      document.getElementById('builderEnd').value = builderDraft.end_date || '';
+
+      const stu = coachStudents.find((s) => s.id === builderDraft.student_id);
+      document.getElementById('builderStudentMeta').innerHTML = stu
+        ? `
+          <span class="text-slate-400 mr-1">Referencias:</span>
+          <span class="px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#fff799">Squat ${stu.squat_1rm} kg</span>
+          <span class="px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#a4ce9a">Bench ${stu.bench_1rm} kg</span>
+          <span class="px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#e5927a">Deadlift ${stu.deadlift_1rm} kg</span>
+          <span class="px-2.5 py-1 rounded-lg font-semibold bg-[#1a2029] text-slate-200 border border-[#252c38]">Red. ${stu.rounding_step} kg</span>
+        `
+        : '<span class="text-slate-400">Seleccioná un alumno para ver sus 1RM.</span>';
+
+      renderBuilderDays();
+    }
+
+    function onBuilderStudentChange() {
+      builderDraft.student_id = document.getElementById('builderStudentSelect').value;
+      renderBuilder();
+    }
+
+    function startBlankRoutine() {
+      builderDraft = createBlankDraft(builderDraft.student_id);
+      renderBuilder();
+      showToast('Nuevo borrador en blanco');
+    }
+
+    function applyImportedJson() {
+      const raw = document.getElementById('importJsonInput').value.trim();
+      const errBox = document.getElementById('importJsonError');
+      errBox.classList.add('hidden');
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.days && !parsed.days_json) {
+          throw new Error('El JSON debe incluir una propiedad "days" o "days_json".');
+        }
+        builderDraft.title = parsed.title || 'Rutina Importada';
+        builderDraft.start_date = parsed.start_date || todayISO();
+        builderDraft.end_date = parsed.end_date || '';
+        builderDraft.days_json = parsed.days_json || parsed.days || [];
+        toggleImportJsonModal(false);
+        document.getElementById('importJsonInput').value = '';
+        renderBuilder();
+        showToast('Rutina importada al constructor');
+      } catch (err) {
+        errBox.textContent = `JSON inválido: ${err.message}`;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function addDay() {
+      builderDraft.days_json.push({ name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] });
+      renderBuilderDays();
+    }
+
+    function removeDay(dIdx) {
+      builderDraft.days_json.splice(dIdx, 1);
+      renderBuilderDays();
+    }
+
+    function addExercise(dIdx) {
+      builderDraft.days_json[dIdx].exercises.push({
+        code: '',
+        name: '',
+        category: 'accessory',
+        sets: 3,
+        reps: '10',
+        mode: 'rpe',
+        rpeTarget: '7',
+        refLift: 'squat',
+        percent: 75,
+        backdownPct: 10,
+        backdownSets: 0,
+        backdownReps: '',
+        backdownRpe: '',
+        notes: '',
+        youtube_url: '',
+      });
+      renderBuilderDays();
+    }
+
+    function removeExercise(dIdx, eIdx) {
+      builderDraft.days_json[dIdx].exercises.splice(eIdx, 1);
+      renderBuilderDays();
+    }
+
+    function updateExercise(dIdx, eIdx, field, val) {
+      builderDraft.days_json[dIdx].exercises[eIdx][field] = val;
+      if (['category', 'mode', 'refLift', 'percent'].includes(field)) {
+        renderBuilderDays();
+      }
+    }
+
+    function renderBuilderDays() {
+      const container = document.getElementById('builderDaysContainer');
+      const stu = coachStudents.find((s) => s.id === builderDraft.student_id) || { squat_1rm: 0, bench_1rm: 0, deadlift_1rm: 0, rounding_step: 2.5 };
+      const rmMap = { squat: stu.squat_1rm, bench: stu.bench_1rm, deadlift: stu.deadlift_1rm };
+
+      container.innerHTML = (builderDraft.days_json || [])
+        .map((day, dIdx) => {
+          const exercisesHtml = (day.exercises || [])
+            .map((ex, eIdx) => {
+              const cat = CATEGORY_STYLES[ex.category] || CATEGORY_STYLES.accessory;
+              const isDark = ex.category !== 'accessory';
+              const inputCls = isDark
+                ? 'bg-white/80 text-[#1a1a1a] placeholder:text-slate-600 border border-black/15'
+                : 'bg-[#0b0d10] text-white placeholder:text-slate-500 border border-[#252c38]';
+              const calcWeight = roundMult((rmMap[ex.refLift] || 0) * ((Number(ex.percent) || 0) / 100), stu.rounding_step);
+
+              return `
+                <div class="rounded-2xl p-4 border ${isDark ? 'border-black/15' : 'border-[#252c38]'}" style="background:${cat.bg}; color:${cat.text};">
+                  <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+                    <div class="md:col-span-1">
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Orden</label>
+                      <input type="text" value="${escapeHtml(ex.code || '')}" placeholder="A" oninput="updateExercise(${dIdx},${eIdx},'code',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center focus:outline-none ${inputCls}" />
+                    </div>
+                    <div class="md:col-span-4">
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Ejercicio</label>
+                      <input type="text" value="${escapeHtml(ex.name || '')}" placeholder="Ej. Bench Press" oninput="updateExercise(${dIdx},${eIdx},'name',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold focus:outline-none ${inputCls}" />
+                    </div>
+                    <div class="md:col-span-3">
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Categoría</label>
+                      <select onchange="updateExercise(${dIdx},${eIdx},'category',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold focus:outline-none ${inputCls}">
+                        <option value="squat" ${ex.category === 'squat' ? 'selected' : ''}>Sentadilla (#fff799)</option>
+                        <option value="bench" ${ex.category === 'bench' ? 'selected' : ''}>Press Banca (#a4ce9a)</option>
+                        <option value="deadlift" ${ex.category === 'deadlift' ? 'selected' : ''}>Peso Muerto (#e5927a)</option>
+                        <option value="accessory" ${ex.category === 'accessory' ? 'selected' : ''}>Accesorio</option>
+                      </select>
+                    </div>
+                    <div class="md:col-span-1">
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series</label>
+                      <input type="number" min="1" value="${ex.sets ?? 1}" oninput="updateExercise(${dIdx},${eIdx},'sets',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center focus:outline-none ${inputCls}" />
+                    </div>
+                    <div class="md:col-span-2">
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Reps</label>
+                      <input type="text" value="${escapeHtml(ex.reps ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'reps',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold focus:outline-none ${inputCls}" />
+                    </div>
+                    <div class="md:col-span-1 flex justify-end">
+                      <button onclick="removeExercise(${dIdx},${eIdx})" class="px-3 py-2 rounded-xl text-xs font-bold ${isDark ? 'bg-black/15 hover:bg-rose-600 hover:text-white text-[#1a1a1a]' : 'bg-rose-500/20 hover:bg-rose-500 hover:text-white text-rose-300'}">✕</button>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 mt-3 pt-3 border-t ${isDark ? 'border-black/10' : 'border-[#252c38]'} items-end">
+                    <div class="lg:col-span-3">
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Modo</label>
+                      <select onchange="updateExercise(${dIdx},${eIdx},'mode',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold focus:outline-none ${inputCls}">
+                        <option value="rpe" ${ex.mode === 'rpe' ? 'selected' : ''}>RPE (Top Set + Backdown)</option>
+                        <option value="percent" ${ex.mode === 'percent' ? 'selected' : ''}>%1RM (Automático)</option>
+                      </select>
+                    </div>
+                    ${
+                      ex.mode === 'percent'
+                        ? `
+                          <div class="lg:col-span-3">
+                            <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Referencia 1RM</label>
+                            <select onchange="updateExercise(${dIdx},${eIdx},'refLift',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold focus:outline-none ${inputCls}">
+                              <option value="squat" ${ex.refLift === 'squat' ? 'selected' : ''}>Sentadilla (${stu.squat_1rm} kg)</option>
+                              <option value="bench" ${ex.refLift === 'bench' ? 'selected' : ''}>Press Banca (${stu.bench_1rm} kg)</option>
+                              <option value="deadlift" ${ex.refLift === 'deadlift' ? 'selected' : ''}>Peso Muerto (${stu.deadlift_1rm} kg)</option>
+                            </select>
+                          </div>
+                          <div class="lg:col-span-2">
+                            <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">% del 1RM</label>
+                            <input type="number" step="0.5" value="${ex.percent ?? 75}" oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold focus:outline-none ${inputCls}" />
+                          </div>
+                          <div class="lg:col-span-4">
+                            <div class="px-3.5 py-2 rounded-xl flex items-center justify-between bg-[#0b0d10] text-white">
+                              <span class="text-xs opacity-80">Peso (red. ${stu.rounding_step} kg):</span>
+                              <span class="text-base font-extrabold text-[#10b981]">${formatKg(calcWeight)}</span>
+                            </div>
+                          </div>
+                        `
+                        : `
+                          <div class="lg:col-span-2">
+                            <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label>
+                            <input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold focus:outline-none ${inputCls}" />
+                          </div>
+                          <div class="lg:col-span-2">
+                            <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">% Resta BD</label>
+                            <input type="number" step="0.5" value="${ex.backdownPct ?? 0}" oninput="updateExercise(${dIdx},${eIdx},'backdownPct',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold focus:outline-none ${inputCls}" />
+                          </div>
+                          <div class="lg:col-span-2">
+                            <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series BD</label>
+                            <input type="number" min="0" value="${ex.backdownSets ?? 0}" oninput="updateExercise(${dIdx},${eIdx},'backdownSets',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold focus:outline-none ${inputCls}" />
+                          </div>
+                          <div class="lg:col-span-3">
+                            <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Reps BD</label>
+                            <input type="text" value="${escapeHtml(ex.backdownReps ?? '')}" placeholder="Opcional" oninput="updateExercise(${dIdx},${eIdx},'backdownReps',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold focus:outline-none ${inputCls}" />
+                          </div>
+                        `
+                    }
+                  </div>
+
+                  <!-- Notas / Series de aproximación (manual) + Link YouTube -->
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 mt-3 pt-3 border-t ${isDark ? 'border-black/10' : 'border-[#252c38]'}">
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas / Series de aproximación (Opcional · Manual)</label>
+                      <textarea rows="2" placeholder="Ej: 2x5x20 kg&#10;1x5x60 kg" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs focus:outline-none ${inputCls}">${escapeHtml(ex.notes || '')}</textarea>
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Link de YouTube — técnica (Opcional)</label>
+                      <input type="url" value="${escapeHtml(ex.youtube_url || '')}" placeholder="https://www.youtube.com/watch?v=..." oninput="updateExercise(${dIdx},${eIdx},'youtube_url',this.value)" class="w-full px-3 py-2 rounded-xl text-xs focus:outline-none ${inputCls}" />
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          return `
+            <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4 sm:p-5 space-y-4">
+              <div class="flex items-center justify-between gap-3">
+                <input
+                  type="text"
+                  value="${escapeHtml(day.name)}"
+                  oninput="builderDraft.days_json[${dIdx}].name = this.value"
+                  class="text-lg font-extrabold bg-transparent border-b border-transparent hover:border-[#252c38] focus:border-[#10b981] text-white focus:outline-none px-1 py-0.5 flex-1"
+                />
+                <div class="flex items-center gap-2">
+                  <button onclick="addExercise(${dIdx})" class="px-3 py-1.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-[#10b981] text-xs font-bold border border-[#252c38]">+ Ejercicio</button>
+                  <button onclick="removeDay(${dIdx})" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-bold border border-rose-500/30">Quitar día</button>
+                </div>
+              </div>
+              <div class="space-y-3">${exercisesHtml}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function publishRoutine() {
+      if (!builderDraft.student_id || !builderDraft.title.trim()) {
+        showToast('Seleccioná un alumno y escribí un título para la rutina', true);
+        return;
+      }
+
+      const btn = document.getElementById('publishBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div><span>Publicando...</span>';
+
+      try {
+        // 1. Archivar rutinas previas activas de este alumno
+        await sb
+          .from('routines')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('student_id', builderDraft.student_id)
+          .eq('is_active', true);
+
+        // 2. Insertar la nueva rutina como activa
+        const { error } = await sb.from('routines').insert({
+          coach_id: currentUser.id,
+          student_id: builderDraft.student_id,
+          title: builderDraft.title.trim(),
+          start_date: builderDraft.start_date || todayISO(),
+          end_date: builderDraft.end_date || null,
+          is_active: true,
+          days_json: builderDraft.days_json,
+        });
+
+        if (error) throw error;
+        showToast('Rutina publicada en vivo para el alumno');
+        await refreshCoachData();
+        setCoachTab('students');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al publicar la rutina', true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Publicar como Rutina Activa</span>';
+      }
+    }
+
+    // =========================================================================
+    // VISTA ALUMNO: CARGA Y REGISTRO EN SUPABASE
+    // =========================================================================
+    async function loadStudentData() {
+      const container = document.getElementById('studentRoutineContent');
+      container.innerHTML = '<div class="flex justify-center py-12"><div class="spinner"></div></div>';
+
+      try {
+        const { data: routines, error } = await sb
+          .from('routines')
+          .select('*')
+          .eq('student_id', currentUser.id)
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (error) throw error;
+        studentRoutine = routines && routines.length > 0 ? routines[0] : null;
+        studentLogsMap = {};
+
+        if (studentRoutine) {
+          const { data: logs, error: logErr } = await sb
+            .from('workout_logs')
+            .select('*')
+            .eq('routine_id', studentRoutine.id)
+            .eq('student_id', currentUser.id);
+          if (logErr) throw logErr;
+          (logs || []).forEach((l) => {
+            studentLogsMap[l.exercise_key] = l;
+          });
+        }
+
+        renderStudentView();
+      } catch (err) {
+        console.error(err);
+        container.innerHTML = `
+          <div class="bg-[#14181f] border border-rose-500/30 rounded-3xl p-6 text-center text-rose-300 text-sm">
+            No se pudo cargar tu rutina. Verificá tu conexión e intentá nuevamente.
+          </div>
+        `;
+      }
+    }
+
+    function setStudentDay(idx) {
+      activeStudentDayIndex = idx;
+      renderStudentView();
+    }
+
+    function toggleWarmup(key) {
+      expandedWarmups[key] = !expandedWarmups[key];
+      renderStudentView();
+    }
+
+    async function saveExerciseLog(exKey, updates) {
+      if (!studentRoutine) return;
+      const existing = studentLogsMap[exKey] || {
+        routine_id: studentRoutine.id,
+        student_id: currentUser.id,
+        exercise_key: exKey,
+        top_set_weight: null,
+        completed_sets: [],
+      };
+
+      const merged = { ...existing, ...updates, logged_at: new Date().toISOString() };
+      studentLogsMap[exKey] = merged;
+
+      try {
+        if (existing.id) {
+          const { error } = await sb
+            .from('workout_logs')
+            .update({
+              top_set_weight: merged.top_set_weight,
+              completed_sets: merged.completed_sets,
+              logged_at: merged.logged_at,
+            })
+            .eq('id', existing.id);
+          if (error) throw error;
+        } else {
+          const { data, error } = await sb
+            .from('workout_logs')
+            .insert({
+              routine_id: studentRoutine.id,
+              student_id: currentUser.id,
+              exercise_key: exKey,
+              top_set_weight: merged.top_set_weight,
+              completed_sets: merged.completed_sets,
+            })
+            .select()
+            .single();
+          if (error) throw error;
+          studentLogsMap[exKey] = data;
+        }
+      } catch (err) {
+        console.error('Error guardando registro:', err);
+        showToast('No se pudo guardar el registro', true);
+      }
+    }
+
+    let topSetDebounce;
+    function onStudentTopSetInput(exKey, val) {
+      const numVal = val === '' ? null : Number(val);
+      if (!studentLogsMap[exKey]) {
+        studentLogsMap[exKey] = { exercise_key: exKey, top_set_weight: numVal, completed_sets: [] };
+      } else {
+        studentLogsMap[exKey].top_set_weight = numVal;
+      }
+      // Redibujar para recalcular Backdowns instantáneamente manteniendo el foco
+      const activeId = document.activeElement?.id;
+      const caret = document.activeElement?.selectionStart;
+      renderStudentView();
+      if (activeId) {
+        const el = document.getElementById(activeId);
+        if (el) {
+          el.focus();
+          if (caret !== null && el.setSelectionRange) el.setSelectionRange(caret, caret);
+        }
+      }
+
+      clearTimeout(topSetDebounce);
+      topSetDebounce = setTimeout(() => {
+        saveExerciseLog(exKey, { top_set_weight: numVal });
+      }, 450);
+    }
+
+    async function toggleSeriesCheck(exKey, idx, totalCount) {
+      const log = studentLogsMap[exKey] || { completed_sets: [] };
+      const arr = Array.isArray(log.completed_sets) ? [...log.completed_sets] : [];
+      while (arr.length < totalCount) arr.push(false);
+      arr[idx] = !arr[idx];
+      if (!studentLogsMap[exKey]) studentLogsMap[exKey] = { exercise_key: exKey, top_set_weight: null, completed_sets: arr };
+      else studentLogsMap[exKey].completed_sets = arr;
+      renderStudentView();
+      await saveExerciseLog(exKey, { completed_sets: arr });
+    }
+
+    function renderStudentView() {
+      const container = document.getElementById('studentRoutineContent');
+      if (!studentRoutine) {
+        container.innerHTML = `
+          <div class="bg-[#14181f] border border-[#252c38] rounded-3xl p-8 text-center space-y-3 shadow-xl">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-[#1a2029] flex items-center justify-center text-xl">🔒</div>
+            <h2 class="text-lg font-extrabold text-white">Sin rutina activa</h2>
+            <p class="text-sm text-slate-400">No tenés una rutina activa en este momento. Contactá a tu entrenador.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const days = studentRoutine.days_json || [];
+      if (activeStudentDayIndex >= days.length) activeStudentDayIndex = 0;
+      const day = days[activeStudentDayIndex] || { name: 'Día 1', exercises: [] };
+      const rmMap = {
+        squat: currentProfile.squat_1rm || 0,
+        bench: currentProfile.bench_1rm || 0,
+        deadlift: currentProfile.deadlift_1rm || 0,
+      };
+      const rounding = currentProfile.rounding_step || 2.5;
+
+      const dayTabs = days
+        .map(
+          (d, idx) => `
+            <button
+              onclick="setStudentDay(${idx})"
+              class="px-4 py-2.5 rounded-2xl text-sm font-extrabold whitespace-nowrap transition-all flex-shrink-0 ${
+                idx === activeStudentDayIndex
+                  ? 'bg-[#10b981] text-[#0b0d10] shadow-lg'
+                  : 'bg-[#14181f] text-slate-300 border border-[#252c38] hover:bg-[#1a2029]'
+              }"
+            >
+              ${escapeHtml(d.name)}
+            </button>
+          `
+        )
+        .join('');
+
+      const cards = (day.exercises || [])
+        .map((ex, eIdx) => {
+          const exKey = `d${activeStudentDayIndex + 1}-${eIdx}`;
+          const cat = CATEGORY_STYLES[ex.category] || CATEGORY_STYLES.accessory;
+          const isDark = ex.category !== 'accessory';
+          const log = studentLogsMap[exKey] || { top_set_weight: null, completed_sets: [] };
+
+          const hasNotes = ex.notes && ex.notes.trim() !== '';
+          const hasVideo = ex.youtube_url && ex.youtube_url.trim() !== '';
+          const isNotesOpen = !!expandedWarmups[exKey];
+
+          const optionalButtonsHtml =
+            hasNotes || hasVideo
+              ? `
+                <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                  ${
+                    hasNotes
+                      ? `
+                        <button
+                          onclick="toggleWarmup('${exKey}')"
+                          class="px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                            isDark
+                              ? 'bg-black/15 hover:bg-black/25 text-[#1a1a1a]'
+                              : 'bg-[#0b0d10] hover:bg-black text-slate-200 border border-[#252c38]'
+                          }"
+                        >
+                          <span>${isNotesOpen ? '▼' : '▶'}</span>
+                          <span>Ver aproximación / notas</span>
+                        </button>
+                      `
+                      : ''
+                  }
+                  ${
+                    hasVideo
+                      ? `
+                        <a
+                          href="${escapeHtml(ex.youtube_url)}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                            isDark
+                              ? 'bg-[#0b0d10] text-white hover:bg-slate-800'
+                              : 'bg-rose-500/20 text-rose-200 border border-rose-500/30 hover:bg-rose-500/30'
+                          }"
+                        >
+                          <span>▶</span>
+                          <span>Ver técnica</span>
+                        </a>
+                      `
+                      : ''
+                  }
+                </div>
+                ${
+                  hasNotes && isNotesOpen
+                    ? `
+                      <div class="mt-2 p-3 rounded-2xl text-xs whitespace-pre-line font-medium ${
+                        isDark
+                          ? 'bg-white/65 text-[#1a1a1a] border border-black/10'
+                          : 'bg-[#0b0d10] text-slate-200 border border-[#252c38]'
+                      }">${escapeHtml(ex.notes)}</div>
+                    `
+                    : ''
+                }
+              `
+              : '';
+
+          let targetHtml = '';
+          let totalChecks = Number(ex.sets) || 1;
+          const isRpeWithBd = ex.mode === 'rpe' && (Number(ex.backdownSets) || 0) > 0;
+
+          if (ex.mode === 'percent') {
+            const w = roundMult((rmMap[ex.refLift] || 0) * ((Number(ex.percent) || 0) / 100), rounding);
+            targetHtml = `
+              <div class="mt-3 p-3.5 rounded-2xl flex items-center justify-between bg-[#0b0d10] text-white">
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Objetivo (${ex.percent}% 1RM)</div>
+                  <div class="text-xs text-slate-300 mt-0.5">${ex.sets} × ${escapeHtml(ex.reps)} reps</div>
+                </div>
+                <div class="text-2xl font-extrabold text-[#10b981]">${formatKg(w)}</div>
+              </div>
+            `;
+          } else if (isRpeWithBd) {
+            const bdSets = Number(ex.backdownSets) || 0;
+            totalChecks = 1 + bdSets;
+            const topVal = log.top_set_weight !== null && log.top_set_weight !== undefined && log.top_set_weight !== '' ? Number(log.top_set_weight) : null;
+            const bdWeight = topVal && topVal > 0 ? roundMult(topVal * (1 - (Number(ex.backdownPct) || 0) / 100), rounding) : null;
+
+            targetHtml = `
+              <div class="mt-3 p-3.5 rounded-2xl space-y-3 bg-[#0b0d10] text-white">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top Set · RPE ${escapeHtml(ex.rpeTarget ?? '')}</div>
+                    <div class="text-xs text-slate-300">${ex.sets} × ${escapeHtml(ex.reps)} reps</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <input
+                      id="ts_${exKey}"
+                      type="number"
+                      step="0.5"
+                      inputmode="decimal"
+                      placeholder="Peso"
+                      value="${topVal ?? ''}"
+                      oninput="onStudentTopSetInput('${exKey}', this.value)"
+                      class="w-24 px-3 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-base font-extrabold focus:outline-none focus:border-[#facc15]"
+                    />
+                    <span class="text-xs font-bold text-slate-400">kg</span>
+                  </div>
+                </div>
+                <div class="pt-2.5 border-t border-[#252c38] flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-bold text-[#facc15]">Backdown (${bdSets} × ${escapeHtml(ex.backdownReps || ex.reps)})</div>
+                    <div class="text-[11px] text-slate-400">${ex.backdownRpe ? `RPE ${escapeHtml(ex.backdownRpe)} · ` : ''}-${Number(ex.backdownPct).toFixed(1).replace(/\.0$/, '')}%</div>
+                  </div>
+                  <div class="text-xl font-extrabold text-[#facc15]">${bdWeight !== null ? formatKg(bdWeight) : '— kg'}</div>
+                </div>
+              </div>
+            `;
+          } else {
+            targetHtml = `
+              <div class="mt-3 p-3 rounded-2xl flex items-center justify-between bg-[#0b0d10] border border-[#252c38] text-white">
+                <div class="text-xs font-bold text-slate-200">${escapeHtml(ex.sets)} series × ${escapeHtml(ex.reps)} reps</div>
+                ${ex.rpeTarget && ex.rpeTarget !== '-' ? `<div class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#1a2029] text-[#facc15]">RPE ${escapeHtml(ex.rpeTarget)}</div>` : ''}
+              </div>
+            `;
+          }
+
+          let checksHtml = '';
+          const completedArr = Array.isArray(log.completed_sets) ? log.completed_sets : [];
+          for (let i = 0; i < totalChecks; i++) {
+            const done = !!completedArr[i];
+            const label = isRpeWithBd ? (i === 0 ? 'TS' : `B${i}`) : `S${i + 1}`;
+            checksHtml += `
+              <button
+                onclick="toggleSeriesCheck('${exKey}', ${i}, ${totalChecks})"
+                class="h-11 min-w-[52px] px-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 border transition-all active:scale-95 ${
+                  done
+                    ? 'bg-[#10b981] border-emerald-400 text-[#0b0d10] shadow'
+                    : isDark
+                      ? 'bg-white/70 border-black/15 text-[#1a1a1a]'
+                      : 'bg-[#0b0d10] border-[#252c38] text-slate-200'
+                }"
+              >
+                <span>${done ? '✓' : ''}</span>
+                <span>${label}</span>
+              </button>
+            `;
+          }
+
+          return `
+            <div class="rounded-3xl p-4 shadow-lg border ${isDark ? 'border-black/10' : 'border-[#252c38]'}" style="background:${cat.bg}; color:${cat.text};">
+              <div class="flex items-center gap-1.5">
+                ${ex.code ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-[#0b0d10] text-white">${escapeHtml(ex.code)}</span>` : ''}
+                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${isDark ? 'bg-black/15 text-[#1a1a1a]' : 'bg-[#252c38] text-slate-200'}">${cat.label}</span>
+              </div>
+              <h3 class="text-lg font-extrabold leading-tight mt-1.5">${escapeHtml(ex.name)}</h3>
+              ${optionalButtonsHtml}
+              ${targetHtml}
+              <div class="mt-3 flex flex-wrap gap-2">${checksHtml}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      const dateLabel = studentRoutine.end_date
+        ? `${escapeHtml(studentRoutine.start_date)} → ${escapeHtml(studentRoutine.end_date)}`
+        : `${escapeHtml(studentRoutine.start_date)} → En curso`;
+
+      container.innerHTML = `
+        <div class="bg-[#14181f] border border-[#252c38] rounded-3xl p-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#10b981]">Rutina Actual</span>
+            <span class="text-[11px] text-slate-400">${dateLabel}</span>
+          </div>
+          <h2 class="text-xl font-extrabold text-white mt-1">${escapeHtml(studentRoutine.title)}</h2>
+        </div>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          ${dayTabs}
+        </div>
+
+        <div class="space-y-4">
+          ${cards}
+        </div>
+      `;
+    }
+
+    // Iniciar la app
+    initAuth();
+  </script>
+</body>
+</html>
