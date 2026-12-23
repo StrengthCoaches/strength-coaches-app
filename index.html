@@ -916,31 +916,62 @@
       renderBuilderDays();
     }
     function removeExercise(dIdx, eIdx) { builderDraft.days_json[dIdx].exercises.splice(eIdx, 1); renderBuilderDays(); }
-    function updateExercise(dIdx, eIdx, field, val) {
-  const ex = builderDraft.days_json[dIdx].exercises[eIdx];
+    function getStudentRmMap(student) {
+  const s = student || {};
+  return {
+    squat: Number(s.squat_1rm ?? s.squat_rm ?? s.squat1rm ?? 0) || 0,
+    bench: Number(s.bench_1rm ?? s.bench_rm ?? s.bench1rm ?? 0) || 0,
+    deadlift: Number(s.deadlift_1rm ?? s.deadlift_rm ?? s.deadlift1rm ?? 0) || 0
+  };
+}
+
+function inferRefLift(ex) {
+  if (ex.refLift && ['squat', 'bench', 'deadlift'].includes(ex.refLift)) {
+    return ex.refLift;
+  }
+  if (ex.category && ['squat', 'bench', 'deadlift'].includes(ex.category)) {
+    return ex.category;
+  }
+  const name = String(ex.name || '').toLowerCase();
+  if (/(squat|sentadilla|ssb)/.test(name)) return 'squat';
+  if (/(bench|banca|larsen)/.test(name)) return 'bench';
+  if (/(deadlift|peso muerto|sumo|rumano|rdl)/.test(name)) return 'deadlift';
+  return '';
+}
+
+function updateExercise(dIdx, eIdx, field, val) {
+  const ex = builderDraft?.days_json?.[dIdx]?.exercises?.[eIdx];
+  if (!ex) return;
+
   ex[field] = val;
 
   if (field === 'percent') {
-    const stu = coachStudents.find((s) => s.id === builderDraft.student_id) || {
-      squat_1rm: 0,
-      bench_1rm: 0,
-      deadlift_1rm: 0,
-      rounding_step: 2.5
-    };
-    const rmMap = {
-      squat: stu.squat_1rm,
-      bench: stu.bench_1rm,
-      deadlift: stu.deadlift_1rm
-    };
-    const calcWeight = roundMult((rmMap[ex.refLift] || 0) * ((Number(val) || 0) / 100), stu.rounding_step);
-    const outEl = document.getElementById(`calc-weight-${dIdx}-${eIdx}`);
-    if (outEl) outEl.textContent = formatKg(calcWeight);
+    const stu =
+      (typeof coachStudents !== 'undefined'
+        ? coachStudents.find((s) => String(s.id) === String(builderDraft.student_id))
+        : null) || {};
+    const rmMap = getStudentRmMap(stu);
+    const roundingStep = Number(stu.rounding_step) || 2.5;
+    const refKey = inferRefLift(ex);
+    const pct = Number(val);
+    const calcWeight =
+      Number.isFinite(pct) && refKey
+        ? roundMult((rmMap[refKey] || 0) * (pct / 100), roundingStep)
+        : 0;
+
+    const formatted = typeof formatKg === 'function' ? formatKg(calcWeight) : `${calcWeight} kg`;
+    const byId = document.getElementById(`calc-weight-${dIdx}-${eIdx}`);
+    if (byId) byId.textContent = formatted;
+
+    const byData = document.querySelector(`[data-calc-weight="${dIdx}-${eIdx}"]`);
+    if (byData) byData.textContent = formatted;
     return;
   }
 
   if (['category', 'mode', 'scheme', 'refLift'].includes(field)) {
     renderBuilderDays();
   }
+}
 }
     function isMainLiftExercise(ex = {}) {
       if (['squat', 'bench', 'deadlift'].includes(ex.category)) return true;
