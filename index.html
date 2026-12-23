@@ -796,16 +796,36 @@
       document.getElementById('builderEnd').value = builderDraft.end_date || '';
 
       const stu = coachStudents.find((s) => s.id === builderDraft.student_id);
+      const rmOverride = builderDraft.reference_1rm || {};
+      const squatRm = Number(rmOverride.squat ?? stu?.squat_1rm ?? 0) || 0;
+      const benchRm = Number(rmOverride.bench ?? stu?.bench_1rm ?? 0) || 0;
+      const deadliftRm = Number(rmOverride.deadlift ?? stu?.deadlift_1rm ?? 0) || 0;
+      const stepKg = Number(builderDraft.rounding_step ?? stu?.rounding_step ?? 2.5) || 2.5;
       document.getElementById('builderStudentMeta').innerHTML = stu
         ? `<span class="text-slate-400 mr-1">Referencias:</span>
-           <span class="px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#fff799">Squat ${stu.squat_1rm} kg</span>
-           <span class="px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#a4ce9a">Bench ${stu.bench_1rm} kg</span>
-           <span class="px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#e5927a">Deadlift ${stu.deadlift_1rm} kg</span>
-           <span class="px-2.5 py-1 rounded-lg font-semibold bg-[#1a2029] text-slate-200 border border-[#252c38]">Red. ${stu.rounding_step} kg</span>`
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#fff799">Squat <input type="number" step="0.5" min="0" value="${squatRm}" onchange="setDraftReferenceRm('squat',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#a4ce9a">Bench <input type="number" step="0.5" min="0" value="${benchRm}" onchange="setDraftReferenceRm('bench',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#e5927a">Deadlift <input type="number" step="0.5" min="0" value="${deadliftRm}" onchange="setDraftReferenceRm('deadlift',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-[#1a2029] text-slate-200 border border-[#252c38]">Red. <input type="number" step="0.5" min="0.5" value="${stepKg}" onchange="setDraftRoundingStep(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-12 bg-[#0b0d10] border border-[#334155] rounded px-1 text-right font-bold text-[#10b981] focus:outline-none" /> kg</span>`
         : '<span class="text-slate-400">Seleccioná un alumno.</span>';
 
       renderBuilderDays();
     }
+    function setDraftReferenceRm(liftKey, rawValue) {
+  const val = Math.max(0, Number(rawValue) || 0);
+  builderDraft.reference_1rm = { ...(builderDraft.reference_1rm || {}), [liftKey]: val };
+  const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
+  if (stu) stu[`${liftKey}_1rm`] = val;
+  renderBuilder();
+}
+
+function setDraftRoundingStep(rawValue) {
+  const step = Math.max(0.5, Number(rawValue) || 2.5);
+  builderDraft.rounding_step = step;
+  const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
+  if (stu) stu.rounding_step = step;
+  renderBuilder();
+}
 
     function onBuilderStudentChange() {
       builderDraft.student_id = document.getElementById('builderStudentSelect').value;
