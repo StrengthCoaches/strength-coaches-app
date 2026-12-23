@@ -917,9 +917,31 @@
     }
     function removeExercise(dIdx, eIdx) { builderDraft.days_json[dIdx].exercises.splice(eIdx, 1); renderBuilderDays(); }
     function updateExercise(dIdx, eIdx, field, val) {
-      builderDraft.days_json[dIdx].exercises[eIdx][field] = val;
-      if (['category', 'mode', 'scheme', 'refLift', 'percent'].includes(field)) renderBuilderDays();
-    }
+  const ex = builderDraft.days_json[dIdx].exercises[eIdx];
+  ex[field] = val;
+
+  if (field === 'percent') {
+    const stu = coachStudents.find((s) => s.id === builderDraft.student_id) || {
+      squat_1rm: 0,
+      bench_1rm: 0,
+      deadlift_1rm: 0,
+      rounding_step: 2.5
+    };
+    const rmMap = {
+      squat: stu.squat_1rm,
+      bench: stu.bench_1rm,
+      deadlift: stu.deadlift_1rm
+    };
+    const calcWeight = roundMult((rmMap[ex.refLift] || 0) * ((Number(val) || 0) / 100), stu.rounding_step);
+    const outEl = document.getElementById(`calc-weight-${dIdx}-${eIdx}`);
+    if (outEl) outEl.textContent = formatKg(calcWeight);
+    return;
+  }
+
+  if (['category', 'mode', 'scheme', 'refLift'].includes(field)) {
+    renderBuilderDays();
+  }
+}
     function isMainLiftExercise(ex = {}) {
       if (['squat', 'bench', 'deadlift'].includes(ex.category)) return true;
       return /(squat|sentadilla|ssb|bench|banca|larsen|deadlift|peso muerto|sumo|rumano|tempo|pausa|pause)/.test(String(ex.name || '').toLowerCase());
@@ -963,10 +985,26 @@
                   </select>
                 </div>
                 ${ex.mode === 'percent'
-                  ? `<div class="lg:col-span-3"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label><div class="px-3.5 py-2 rounded-xl flex justify-between bg-[#0b0d10] text-white text-sm font-extrabold text-[#10b981]"><span>${ex.percent}%</span><span>${formatKg(calcWeight)}</span></div></div>`
-                  : `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso (kg)</label><input type="number" step="0.5" value="${ex.weight ?? ''}" oninput="updateExercise(${dIdx},${eIdx},'weight',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold ${inputCls}" /></div>
-                     <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>`}
-                <div class="lg:col-span-6"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas</label><input type="text" value="${escapeHtml(ex.notes || '')}" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs ${inputCls}" /></div>
+  ? `<div class="lg:col-span-3">
+       <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label>
+       <div class="px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 bg-[#0b0d10] border border-[#252c38] text-white text-sm font-extrabold text-[#10b981]">
+         <div class="flex items-center gap-1">
+           <input
+             type="number"
+             min="0"
+             max="150"
+             step="1"
+             value="${ex.percent ?? ''}"
+             oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)"
+             class="w-16 bg-[#14181f] border border-[#334155] rounded-lg px-2 py-0.5 text-sm font-extrabold text-[#10b981] text-right focus:outline-none focus:border-[#10b981]"
+           />
+           <span>%</span>
+         </div>
+         <span>${formatKg(calcWeight)}</span>
+       </div>
+     </div>`
+  : `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso (kg)</label><input type="number" step="0.5" value="${ex.weight ?? ''}" oninput="updateExercise(${dIdx},${eIdx},'weight',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold ${inputCls}" /></div>
+     <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>`}
               </div>
             </div>
           `;
