@@ -972,7 +972,7 @@ function updateExercise(dIdx, eIdx, field, val) {
     renderBuilderDays();
   }
 }
-}
+
     function isMainLiftExercise(ex = {}) {
       if (['squat', 'bench', 'deadlift'].includes(ex.category)) return true;
       return /(squat|sentadilla|ssb|bench|banca|larsen|deadlift|peso muerto|sumo|rumano|tempo|pausa|pause)/.test(String(ex.name || '').toLowerCase());
