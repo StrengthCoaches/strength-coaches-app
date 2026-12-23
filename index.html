@@ -46,7 +46,6 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-    /* Spinner minimalista */
     .spinner {
       border: 2.5px solid rgba(255, 255, 255, 0.12);
       border-top-color: #10b981;
@@ -81,7 +80,6 @@
   <!-- ==================== PANTALLA DE LOGIN ==================== -->
   <div id="loginView" class="hidden fixed inset-0 z-40 bg-[#0b0d10] flex items-center justify-center p-4 overflow-y-auto">
     <div class="relative max-w-md w-full rounded-3xl overflow-hidden border border-[#252c38] bg-[#14181f] shadow-2xl my-auto">
-      <!-- Foto de portada -->
       <div class="relative h-60 w-full overflow-hidden bg-black">
         <img
           src="LeoyCeli.JPG"
@@ -90,7 +88,6 @@
           onerror="this.style.display='none'; this.parentElement.classList.add('bg-gradient-to-b','from-zinc-900','to-[#14181f]');"
         />
         <div class="absolute inset-0 bg-gradient-to-t from-[#14181f] via-[#14181f]/50 to-transparent"></div>
-        <!-- Logo superpuesto -->
         <div class="absolute bottom-3 left-0 right-0 flex justify-center">
           <div class="w-20 h-20 rounded-2xl bg-black/95 border border-white/15 p-1.5 shadow-xl flex items-center justify-center overflow-hidden">
             <img
@@ -103,7 +100,6 @@
         </div>
       </div>
 
-      <!-- Formulario de ingreso -->
       <div class="px-6 pt-3 pb-7 space-y-5">
         <div class="text-center">
           <h1 class="text-2xl font-extrabold tracking-tight text-white">Strength Coaches</h1>
@@ -144,37 +140,37 @@
             <span>Ingresar</span>
           </button>
         </form>
-<p class="text-center">
-  <a href="#" id="btn-forgot-password" class="text-xs text-slate-400 hover:text-[#10b981] underline transition-colors">
-    ¿Olvidaste tu contraseña?
-  </a>
-</p>
+        <p class="text-center">
+          <a href="#" id="btn-forgot-password" class="text-xs text-slate-400 hover:text-[#10b981] underline transition-colors">
+            ¿Olvidaste tu contraseña?
+          </a>
+        </p>
         <p class="text-[11px] text-center text-slate-500">
           Acceso exclusivo para alumnos y entrenadores autorizados.
         </p>
-        <!-- ============ MODAL RECUPERACIÓN / NUEVA CONTRASEÑA ============ -->
-<div id="recovery-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-    <h3 class="text-lg font-extrabold text-white">Nueva contraseña</h3>
-    <p class="text-xs text-slate-400">
-      Ingresá la contraseña que querés usar para entrar a Strength Coaches.
-    </p>
-    <input
-      type="password"
-      id="new-password-input"
-      placeholder="Mínimo 6 caracteres"
-      class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#10b981] transition-colors"
-    />
-    <p id="recovery-msg" class="text-xs font-medium min-h-[1rem]"></p>
-    <button
-      type="button"
-      id="btn-save-new-password"
-      class="w-full py-3.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all active:scale-[0.98]"
-    >
-      Guardar contraseña
-    </button>
-  </div>
-</div>
+        <!-- MODAL RECUPERACIÓN / NUEVA CONTRASEÑA -->
+        <div id="recovery-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-extrabold text-white">Nueva contraseña</h3>
+            <p class="text-xs text-slate-400">
+              Ingresá la contraseña que querés usar para entrar a Strength Coaches.
+            </p>
+            <input
+              type="password"
+              id="new-password-input"
+              placeholder="Mínimo 6 caracteres"
+              class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#10b981] transition-colors"
+            />
+            <p id="recovery-msg" class="text-xs font-medium min-h-[1rem]"></p>
+            <button
+              type="button"
+              id="btn-save-new-password"
+              class="w-full py-3.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all active:scale-[0.98]"
+            >
+              Guardar contraseña
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -239,7 +235,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-lg font-extrabold text-white">Importar Rutina (JSON)</h3>
-          <p class="text-xs text-slate-400 mt-0.5">Pegá el JSON generado en el chat para cargar todos los días y ejercicios en un clic.</p>
+          <p class="text-xs text-slate-400 mt-0.5">Pegá un JSON de 1 semana o multi-semana (<code>weeks</code>) para cargar en un clic.</p>
         </div>
         <button onclick="toggleImportJsonModal(false)" class="w-8 h-8 rounded-full bg-[#1a2029] text-slate-300 hover:text-white flex items-center justify-center">✕</button>
       </div>
@@ -247,7 +243,7 @@
       <textarea
         id="importJsonInput"
         rows="10"
-        placeholder='{ "title": "Semana 1 | Bloque 1", "start_date": "2026-12-22", "end_date": null, "days_json": [ ... ] }'
+        placeholder='{ "weeks": [ { "title": "Semana 1", "start_date": "2026-12-21", "days_json": [ ... ] } ] }'
         class="w-full px-3.5 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-slate-200 font-mono text-xs focus:outline-none focus:border-[#10b981]"
       ></textarea>
 
@@ -255,7 +251,7 @@
 
       <div class="flex flex-wrap justify-end gap-2">
         <button onclick="toggleImportJsonModal(false)" class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-slate-300 text-sm font-semibold">Cancelar</button>
-        <button onclick="applyImportedJson()" class="px-5 py-2.5 rounded-xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] text-sm font-extrabold">Cargar en Constructor</button>
+        <button onclick="applyImportedJson()" class="px-5 py-2.5 rounded-xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] text-sm font-extrabold">Cargar / Importar</button>
       </div>
     </div>
   </div>
@@ -282,10 +278,8 @@
 
   <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
   <div id="appShell" class="hidden min-h-screen flex flex-col">
-    <!-- HEADER MINIMALISTA -->
     <header class="sticky top-0 z-30 bg-[#0b0d10]/95 backdrop-blur border-b border-[#252c38]">
       <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-        <!-- Marca + Logo -->
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 rounded-xl bg-black border border-white/15 p-1 flex-shrink-0 flex items-center justify-center overflow-hidden shadow">
             <img
@@ -301,7 +295,6 @@
           </div>
         </div>
 
-        <!-- Acciones derecha -->
         <div class="flex items-center gap-2 flex-shrink-0">
           <button
             onclick="toggleAboutModal(true)"
@@ -321,12 +314,10 @@
       </div>
     </header>
 
-    <!-- CONTENIDO -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5">
 
-      <!-- ==================== PANEL ENTRENADOR (role === 'coach') ==================== -->
+      <!-- ==================== PANEL ENTRENADOR ==================== -->
       <section id="coachView" class="hidden space-y-5">
-        <!-- Sub-navegación -->
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#252c38] pb-3">
           <div class="flex items-center gap-2">
             <button id="tabStudentsBtn" onclick="setCoachTab('students')" class="px-4 py-2.5 rounded-xl text-sm font-bold transition-all">
@@ -345,22 +336,19 @@
           </button>
         </div>
 
-        <!-- Pestaña 1: Mis Alumnos -->
         <div id="coachStudentsTab" class="space-y-5">
           <div>
             <h2 class="text-xl font-extrabold text-white">Mis Alumnos y Marcas (1RM)</h2>
             <p class="text-sm text-slate-400 mt-0.5">Solo ves los alumnos asignados a tu cuenta de entrenador.</p>
           </div>
-
           <div id="coachStudentsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </div>
 
-        <!-- Pestaña 2: Constructor de Rutinas -->
         <div id="coachBuilderTab" class="hidden space-y-5">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#14181f] border border-[#252c38] rounded-2xl p-4">
             <div>
               <h2 class="text-xl font-bold text-white">Constructor de Rutinas</h2>
-              <p class="text-xs sm:text-sm text-slate-400">Armá una rutina manual, duplicá una existente o importala desde JSON.</p>
+              <p class="text-xs sm:text-sm text-slate-400">Navegá entre semanas del alumno, duplicá o importá un bloque multi-semana.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button
@@ -380,6 +368,37 @@
                 class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-slate-200 font-semibold text-sm transition-all"
               >
                 + En blanco
+              </button>
+            </div>
+          </div>
+
+          <!-- Navegador de semanas cargadas del alumno (Coach) -->
+          <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button
+                onclick="stepCoachWeek(-1)"
+                class="w-9 h-9 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#252c38] text-white font-bold flex items-center justify-center"
+                title="Semana anterior"
+              >‹</button>
+              <select
+                id="coachWeekSelect"
+                onchange="onCoachWeekSelectChange(this.value)"
+                class="px-3 py-2 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm font-semibold focus:outline-none focus:border-[#10b981]"
+              ></select>
+              <button
+                onclick="stepCoachWeek(1)"
+                class="w-9 h-9 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#252c38] text-white font-bold flex items-center justify-center"
+                title="Semana siguiente"
+              >›</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="coachWeekStatusBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-400 border border-[#252c38]">Borrador</span>
+              <button
+                id="coachActivateWeekBtn"
+                onclick="activateSelectedCoachWeek()"
+                class="hidden px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold"
+              >
+                Activar esta semana
               </button>
             </div>
           </div>
@@ -407,10 +426,8 @@
             <div id="builderStudentMeta" class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#252c38] text-xs"></div>
           </div>
 
-          <!-- Días y Ejercicios -->
           <div id="builderDaysContainer" class="space-y-5"></div>
 
-          <!-- Acciones inferiores -->
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2 pb-10">
             <button
               onclick="addDay()"
@@ -429,12 +446,11 @@
         </div>
       </section>
 
-      <!-- ==================== VISTA ALUMNO (role === 'student') ==================== -->
+      <!-- ==================== VISTA ALUMNO ==================== -->
       <section id="studentView" class="hidden">
         <div class="max-w-lg mx-auto space-y-4 pb-6">
           <div id="studentRoutineContent" class="space-y-4"></div>
 
-          <!-- Firma minimalista al pie -->
           <footer class="pt-6 pb-8 flex flex-col items-center justify-center gap-2.5 text-center border-t border-[#1d2330]">
             <div class="flex items-center gap-3">
               <img
@@ -464,98 +480,92 @@
     const SUPABASE_URL = 'https://drznvyfmbfujxmmegpgt.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_DaonEH0sGnF1ZFvsxAlVnw_097rWWZE';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    // =====================================================
-// RECUPERACIÓN Y CREACIÓN DE CONTRASEÑA (SUPABASE AUTH)
-// =====================================================
-let isRecoveryMode = false;
-
-function openRecoveryModal() {
-  isRecoveryMode = true;
-  const modal = document.getElementById('recovery-modal');
-  const msg = document.getElementById('recovery-msg');
-  const input = document.getElementById('new-password-input');
-  if (msg) {
-    msg.textContent = '';
-    msg.className = 'text-xs font-medium min-h-[1rem]';
-  }
-  if (input) input.value = '';
-  if (modal) modal.classList.remove('hidden');
-}
-
-function closeRecoveryModal() {
-  isRecoveryMode = false;
-  const modal = document.getElementById('recovery-modal');
-  if (modal) modal.classList.add('hidden');
-}
-
-// 1. Enviar correo de recuperación desde el login
-document.getElementById('btn-forgot-password')?.addEventListener('click', async (e) => {
-  e.preventDefault();
-  const loginEmailInput = document.getElementById('loginEmail');
-  const email = (loginEmailInput?.value || prompt('Ingresá el correo electrónico de tu cuenta:') || '').trim();
-  if (!email) return;
-
-  const { error } = await sb.auth.resetPasswordForEmail(email, {
-    redirectTo: window.location.origin
-  });
-
-  if (error) {
-    alert('Error al enviar el correo: ' + error.message);
-  } else {
-    alert('Te enviamos un correo con el enlace para crear o restablecer tu contraseña. Revisá tu bandeja de entrada o Spam.');
-  }
-});
-
-// 2. Detectar invitación o recuperación al llegar desde el enlace
-sb.auth.onAuthStateChange((event) => {
-  if (event === 'PASSWORD_RECOVERY') {
-    openRecoveryModal();
-  }
-});
-
-window.addEventListener('DOMContentLoaded', () => {
-  const hash = window.location.hash || '';
-  if (hash.includes('type=recovery') || hash.includes('type=invite')) {
-    openRecoveryModal();
-  }
-});
-
-// 3. Guardar la nueva contraseña
-document.getElementById('btn-save-new-password')?.addEventListener('click', async () => {
-  const input = document.getElementById('new-password-input');
-  const msg = document.getElementById('recovery-msg');
-  const newPassword = (input?.value || '').trim();
-
-  if (newPassword.length < 6) {
-    if (msg) {
-      msg.className = 'text-xs font-medium text-rose-400 min-h-[1rem]';
-      msg.textContent = 'La contraseña debe tener al menos 6 caracteres.';
-    }
-    return;
-  }
-
-  const { error } = await sb.auth.updateUser({ password: newPassword });
-
-  if (error) {
-    if (msg) {
-      msg.className = 'text-xs font-medium text-rose-400 min-h-[1rem]';
-      msg.textContent = 'Error: ' + error.message;
-    }
-  } else {
-    if (msg) {
-      msg.className = 'text-xs font-medium text-emerald-400 min-h-[1rem]';
-      msg.textContent = '¡Contraseña guardada! Ya podés ingresar.';
-    }
-    window.history.replaceState({}, document.title, window.location.pathname);
-    setTimeout(() => {
-      closeRecoveryModal();
-      window.location.reload();
-    }, 1000);
-  }
-});
 
     // =========================================================================
-    // CONSTANTES DE MARCA Y UTILIDADES
+    // RECUPERACIÓN Y CREACIÓN DE CONTRASEÑA
+    // =========================================================================
+    let isRecoveryMode = false;
+
+    function openRecoveryModal() {
+      isRecoveryMode = true;
+      const modal = document.getElementById('recovery-modal');
+      const msg = document.getElementById('recovery-msg');
+      const input = document.getElementById('new-password-input');
+      if (msg) {
+        msg.textContent = '';
+        msg.className = 'text-xs font-medium min-h-[1rem]';
+      }
+      if (input) input.value = '';
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeRecoveryModal() {
+      isRecoveryMode = false;
+      const modal = document.getElementById('recovery-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    document.getElementById('btn-forgot-password')?.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const loginEmailInput = document.getElementById('loginEmail');
+      const email = (loginEmailInput?.value || prompt('Ingresá el correo electrónico de tu cuenta:') || '').trim();
+      if (!email) return;
+
+      const { error } = await sb.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin
+      });
+
+      if (error) {
+        alert('Error al enviar el correo: ' + error.message);
+      } else {
+        alert('Te enviamos un correo con el enlace para crear o restablecer tu contraseña. Revisá tu bandeja de entrada o Spam.');
+      }
+    });
+
+    sb.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') openRecoveryModal();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const hash = window.location.hash || '';
+      if (hash.includes('type=recovery') || hash.includes('type=invite')) openRecoveryModal();
+    });
+
+    document.getElementById('btn-save-new-password')?.addEventListener('click', async () => {
+      const input = document.getElementById('new-password-input');
+      const msg = document.getElementById('recovery-msg');
+      const newPassword = (input?.value || '').trim();
+
+      if (newPassword.length < 6) {
+        if (msg) {
+          msg.className = 'text-xs font-medium text-rose-400 min-h-[1rem]';
+          msg.textContent = 'La contraseña debe tener al menos 6 caracteres.';
+        }
+        return;
+      }
+
+      const { error } = await sb.auth.updateUser({ password: newPassword });
+
+      if (error) {
+        if (msg) {
+          msg.className = 'text-xs font-medium text-rose-400 min-h-[1rem]';
+          msg.textContent = 'Error: ' + error.message;
+        }
+      } else {
+        if (msg) {
+          msg.className = 'text-xs font-medium text-emerald-400 min-h-[1rem]';
+          msg.textContent = '¡Contraseña guardada! Ya podés ingresar.';
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setTimeout(() => {
+          closeRecoveryModal();
+          window.location.reload();
+        }, 1000);
+      }
+    });
+
+    // =========================================================================
+    // CONSTANTES Y UTILIDADES
     // =========================================================================
     const CATEGORY_STYLES = {
       squat: { label: 'Sentadilla', bg: '#fff799', text: '#1a1a1a' },
@@ -600,23 +610,28 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
     }
 
     // =========================================================================
-    // ESTADO GLOBAL EN MEMORIA
+    // ESTADO GLOBAL
     // =========================================================================
     let currentUser = null;
     let currentProfile = null;
 
-    // Estado Coach
+    // Coach
     let coachStudents = [];
     let coachRoutines = [];
     let coachLogs = [];
     let currentCoachTab = 'students';
+    let selectedCoachRoutineId = null;
     let builderDraft = createBlankDraft('');
 
-    // Estado Alumno
+    // Alumno
+    let studentRoutines = [];
+    let activeRoutineIndex = 0;
     let studentRoutine = null;
-    let studentLogsMap = {}; // { [exercise_key]: { id, top_set_weight, completed_sets: [] } }
+    let studentLogsMap = {};
     let activeStudentDayIndex = 0;
-    let expandedWarmups = {}; // { [exercise_key]: boolean }
+    let expandedWarmups = {};
+    let swipeStartX = null;
+    let swipeStartY = null;
 
     function normalizeExerciseConfig(ex = {}) {
       const rawCat = (ex.category || ex.lift || 'accessory').toString().toLowerCase();
@@ -664,16 +679,12 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
                 code: 'A',
                 name: 'Squat',
                 category: 'squat',
-                sets: 1,
-                reps: '4',
+                sets: 3,
+                reps: '8',
                 weight: '',
                 mode: 'rpe',
-                scheme: 'top_backdown',
-                rpeTarget: '6.5',
-                backdownPct: 10,
-                backdownSets: 3,
-                backdownReps: '4',
-                backdownRpe: '≤6.5',
+                scheme: 'straight',
+                rpeTarget: '7',
               }),
             ],
           },
@@ -682,7 +693,7 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
     }
 
     // =========================================================================
-    // UI HELPERS (MODALES, TOAST, LOADING)
+    // UI HELPERS
     // =========================================================================
     let toastTimer;
     function showToast(msg, isError = false) {
@@ -728,7 +739,7 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
     }
 
     // =========================================================================
-    // AUTENTICACIÓN SUPABASE
+    // AUTENTICACIÓN
     // =========================================================================
     async function initAuth() {
       showScreen('loading');
@@ -745,7 +756,7 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
         showScreen('login');
       }
 
-      sb.auth.onAuthStateChange(async (event, session) => {
+      sb.auth.onAuthStateChange(async (event) => {
         if (event === 'SIGNED_OUT') {
           currentUser = null;
           currentProfile = null;
@@ -827,13 +838,13 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
     }
 
     // =========================================================================
-    // PANEL ENTRENADOR: CARGA Y GESTIÓN DE DATOS
+    // PANEL ENTRENADOR
     // =========================================================================
     async function refreshCoachData() {
       try {
         const [stuRes, rutRes, logRes] = await Promise.all([
           sb.from('profiles').select('*').eq('coach_id', currentUser.id).order('full_name'),
-          sb.from('routines').select('*').eq('coach_id', currentUser.id).order('created_at', { ascending: false }),
+          sb.from('routines').select('*').eq('coach_id', currentUser.id).order('start_date', { ascending: true }).order('created_at', { ascending: true }),
           sb.from('workout_logs').select('*'),
         ]);
 
@@ -896,34 +907,92 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
       }
     }
 
+    function getRoutinesForStudent(studentId) {
+      return coachRoutines.filter((r) => r.student_id === studentId);
+    }
+
     function getActiveRoutineForStudent(studentId) {
-      return coachRoutines.find((r) => r.student_id === studentId && r.is_active) || null;
+      const list = getRoutinesForStudent(studentId);
+      return list.find((r) => r.is_active) || list[list.length - 1] || null;
+    }
+
+    function loadRoutineIntoDraft(routine) {
+      if (!routine) return;
+      selectedCoachRoutineId = routine.id;
+      const rawDays = Array.isArray(routine.days_json) ? routine.days_json : [];
+      builderDraft = {
+        student_id: routine.student_id,
+        title: routine.title,
+        start_date: routine.start_date || todayISO(),
+        end_date: routine.end_date || '',
+        days_json: rawDays.map((d, dIdx) => ({
+          name: d.name || `Día ${dIdx + 1}`,
+          exercises: (d.exercises || []).map(normalizeExerciseConfig),
+        })),
+      };
     }
 
     function editStudentRoutineInBuilder(studentId) {
+      const list = getRoutinesForStudent(studentId);
       const active = getActiveRoutineForStudent(studentId);
       if (active) {
-        const rawDays = Array.isArray(active.days_json) ? active.days_json : [];
-        builderDraft = {
-          student_id: studentId,
-          title: active.title,
-          start_date: active.start_date || todayISO(),
-          end_date: active.end_date || '',
-          days_json: rawDays.map((d, dIdx) => ({
-            name: d.name || `Día ${dIdx + 1}`,
-            exercises: (d.exercises || []).map(normalizeExerciseConfig),
-          })),
-        };
+        loadRoutineIntoDraft(active);
+      } else if (list.length > 0) {
+        loadRoutineIntoDraft(list[list.length - 1]);
       } else {
+        selectedCoachRoutineId = null;
         builderDraft = createBlankDraft(studentId);
       }
       setCoachTab('builder');
     }
 
+    function stepCoachWeek(delta) {
+      const list = getRoutinesForStudent(builderDraft.student_id);
+      if (!list.length) return;
+      const currentIdx = list.findIndex((r) => r.id === selectedCoachRoutineId);
+      const baseIdx = currentIdx === -1 ? list.length - 1 : currentIdx;
+      const nextIdx = Math.max(0, Math.min(list.length - 1, baseIdx + delta));
+      loadRoutineIntoDraft(list[nextIdx]);
+      renderBuilder();
+    }
+
+    function onCoachWeekSelectChange(routineId) {
+      const list = getRoutinesForStudent(builderDraft.student_id);
+      const found = list.find((r) => r.id === routineId);
+      if (found) {
+        loadRoutineIntoDraft(found);
+        renderBuilder();
+      }
+    }
+
+    async function activateSelectedCoachWeek() {
+      if (!selectedCoachRoutineId || !builderDraft.student_id) return;
+      try {
+        await sb
+          .from('routines')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('student_id', builderDraft.student_id)
+          .eq('is_active', true);
+
+        const { error } = await sb
+          .from('routines')
+          .update({ is_active: true, updated_at: new Date().toISOString() })
+          .eq('id', selectedCoachRoutineId);
+        if (error) throw error;
+
+        showToast('Semana activada para el alumno');
+        await refreshCoachData();
+        renderBuilder();
+      } catch (err) {
+        console.error(err);
+        showToast('Error al activar la semana', true);
+      }
+    }
+
     function confirmArchiveRoutine(routineId, studentName, title) {
       openConfirmModal(
         'Archivar / Revocar acceso',
-        `¿Seguro que querés archivar "${title}" de ${studentName}? Dejará de verla en su celular de inmediato.`,
+        `¿Seguro que querés archivar "${title}" de ${studentName}? Dejará de estar activa en su celular.`,
         async () => {
           try {
             const { error } = await sb
@@ -931,7 +1000,7 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
               .update({ is_active: false, updated_at: new Date().toISOString() })
               .eq('id', routineId);
             if (error) throw error;
-            showToast('Rutina archivada / acceso revocado');
+            showToast('Rutina archivada');
             await refreshCoachData();
           } catch (err) {
             console.error(err);
@@ -956,7 +1025,8 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
 
       container.innerHTML = coachStudents
         .map((stu) => {
-          const active = getActiveRoutineForStudent(stu.id);
+          const studentRuts = getRoutinesForStudent(stu.id);
+          const active = studentRuts.find((r) => r.is_active) || null;
           let progressHtml = '';
 
           if (active) {
@@ -1002,7 +1072,7 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
               <div>
                 <h3 class="text-lg font-bold text-white">${escapeHtml(stu.full_name)}</h3>
                 <p class="text-xs text-slate-400">${escapeHtml(stu.email)}</p>
-                <div class="mt-2">
+                <div class="mt-2 flex flex-wrap items-center gap-2">
                   ${
                     active
                       ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
@@ -1013,12 +1083,12 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
                            Sin rutina activa
                          </span>`
                   }
+                  <span class="text-[11px] text-slate-400">${studentRuts.length} semana(s) cargada(s)</span>
                 </div>
               </div>
 
               ${progressHtml}
 
-              <!-- 1RM editables en línea -->
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div class="rounded-xl p-2.5" style="background:#fff799; color:#1a1a1a;">
                   <label class="block text-[10px] font-extrabold uppercase opacity-75">1RM Squat</label>
@@ -1043,7 +1113,7 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
                   onclick="editStudentRoutineInBuilder('${stu.id}')"
                   class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-white"
                 >
-                  ${active ? 'Editar / Nueva rutina' : '+ Asignar rutina'}
+                  ${studentRuts.length > 0 ? 'Ver / Editar semanas' : '+ Asignar rutina'}
                 </button>
                 ${
                   active
@@ -1063,13 +1133,45 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
     }
 
     // =========================================================================
-    // CONSTRUCTOR DE RUTINAS E IMPORTACIÓN JSON
+    // CONSTRUCTOR DE RUTINAS, MULTI-SEMANA E IMPORTACIÓN JSON
     // =========================================================================
     function renderBuilder() {
       const stuSel = document.getElementById('builderStudentSelect');
       stuSel.innerHTML = coachStudents
         .map((s) => `<option value="${s.id}" ${s.id === builderDraft.student_id ? 'selected' : ''}>${escapeHtml(s.full_name)}</option>`)
         .join('');
+
+      // Selector de semanas del alumno
+      const weekList = getRoutinesForStudent(builderDraft.student_id);
+      const weekSel = document.getElementById('coachWeekSelect');
+      const statusBadge = document.getElementById('coachWeekStatusBadge');
+      const activateBtn = document.getElementById('coachActivateWeekBtn');
+
+      if (weekList.length > 0) {
+        if (!selectedCoachRoutineId || !weekList.some((r) => r.id === selectedCoachRoutineId)) {
+          const active = weekList.find((r) => r.is_active) || weekList[weekList.length - 1];
+          selectedCoachRoutineId = active.id;
+        }
+        weekSel.innerHTML = weekList
+          .map((r, i) => `<option value="${r.id}" ${r.id === selectedCoachRoutineId ? 'selected' : ''}>S${i + 1}: ${escapeHtml(r.title)} (${r.start_date || ''})${r.is_active ? ' · ACTIVA' : ''}</option>`)
+          .join('');
+
+        const currentWeekObj = weekList.find((r) => r.id === selectedCoachRoutineId);
+        if (currentWeekObj?.is_active) {
+          statusBadge.textContent = 'Semana Activa';
+          statusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          activateBtn.classList.add('hidden');
+        } else {
+          statusBadge.textContent = 'Guardada / Historial';
+          statusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-300 border border-[#252c38]';
+          activateBtn.classList.remove('hidden');
+        }
+      } else {
+        weekSel.innerHTML = '<option value="">Sin semanas guardadas aún</option>';
+        statusBadge.textContent = 'Borrador nuevo';
+        statusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-400 border border-[#252c38]';
+        activateBtn.classList.add('hidden');
+      }
 
       document.getElementById('builderTitle').value = builderDraft.title || '';
       document.getElementById('builderStart').value = builderDraft.start_date || todayISO();
@@ -1091,10 +1193,18 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
 
     function onBuilderStudentChange() {
       builderDraft.student_id = document.getElementById('builderStudentSelect').value;
+      const list = getRoutinesForStudent(builderDraft.student_id);
+      if (list.length > 0) {
+        loadRoutineIntoDraft(list.find((r) => r.is_active) || list[list.length - 1]);
+      } else {
+        selectedCoachRoutineId = null;
+        builderDraft = createBlankDraft(builderDraft.student_id);
+      }
       renderBuilder();
     }
 
     function startBlankRoutine() {
+      selectedCoachRoutineId = null;
       builderDraft = createBlankDraft(builderDraft.student_id);
       renderBuilder();
       showToast('Nuevo borrador en blanco');
@@ -1106,6 +1216,7 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
         return;
       }
 
+      selectedCoachRoutineId = null;
       const currentTitle = (builderDraft.title || '').trim();
       const match = currentTitle.match(/Semana\s+(\d+)/i);
       if (match) {
@@ -1127,100 +1238,97 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
       });
 
       renderBuilder();
-      showToast('Semana duplicada (+7 días) y pesos limpiados. Revisá los RPE y publicá.');
+      showToast('Semana duplicada (+7 días). Revisá y publicá.');
     }
 
     async function applyImportedJson() {
-  const raw = document.getElementById('importJsonInput').value.trim();
-  const errBox = document.getElementById('importJsonError');
-  errBox.classList.add('hidden');
+      const raw = document.getElementById('importJsonInput').value.trim();
+      const errBox = document.getElementById('importJsonError');
+      errBox.classList.add('hidden');
+      try {
+        const parsed = JSON.parse(raw);
 
-  try {
-    const parsed = JSON.parse(raw);
+        // Modo multi-semana: { weeks: [ ... ] }
+        if (Array.isArray(parsed.weeks) && parsed.weeks.length > 0) {
+          const studentId = builderDraft.student_id || document.getElementById('builderStudentSelect')?.value;
+          if (!studentId) {
+            throw new Error('Seleccioná un alumno en el Constructor antes de importar varias semanas.');
+          }
 
-    // 1. Modo multi-semana: { weeks: [ { title, start_date, end_date, days_json }, ... ] }
-    if (Array.isArray(parsed.weeks) && parsed.weeks.length > 0) {
-      const studentId = builderDraft.student_id || document.getElementById('builderStudentSelect')?.value;
-      if (!studentId) {
-        throw new Error('Seleccioná un alumno en el Constructor antes de importar varias semanas.');
-      }
+          const today = todayISO();
+          const normalizedWeeks = parsed.weeks.map((w, idx) => {
+            const rawDays = w.days_json || w.days || [];
+            if (!Array.isArray(rawDays) || rawDays.length === 0) {
+              throw new Error(`La semana ${idx + 1} no tiene "days_json" ni "days".`);
+            }
+            const baseStart = parsed.weeks[0].start_date || today;
+            const startDate = w.start_date || addDaysISO(baseStart, idx * 7);
+            const endDate = w.end_date || addDaysISO(startDate, 6);
 
-      const today = todayISO();
-      const normalizedWeeks = parsed.weeks.map((w, idx) => {
-        const rawDays = w.days_json || w.days || [];
-        if (!Array.isArray(rawDays) || rawDays.length === 0) {
-          throw new Error(`La semana ${idx + 1} no tiene "days_json" ni "days".`);
+            return {
+              coach_id: currentUser.id,
+              student_id: studentId,
+              title: w.title || `Semana ${idx + 1}`,
+              start_date: startDate,
+              end_date: endDate,
+              days_json: rawDays.map((d, dIdx) => ({
+                name: d.name || `Día ${dIdx + 1}`,
+                exercises: (d.exercises || []).map(normalizeExerciseConfig),
+              })),
+            };
+          });
+
+          let activeIdx = normalizedWeeks.findIndex((w) => w.start_date <= today && today <= w.end_date);
+          if (activeIdx === -1) activeIdx = 0;
+
+          await sb
+            .from('routines')
+            .update({ is_active: false, updated_at: new Date().toISOString() })
+            .eq('student_id', studentId)
+            .eq('is_active', true);
+
+          const payload = normalizedWeeks.map((w, idx) => ({
+            ...w,
+            is_active: idx === activeIdx,
+          }));
+
+          const { data: inserted, error: insErr } = await sb.from('routines').insert(payload).select();
+          if (insErr) throw insErr;
+
+          toggleImportJsonModal(false);
+          document.getElementById('importJsonInput').value = '';
+          await refreshCoachData();
+          if (inserted && inserted[activeIdx]) {
+            loadRoutineIntoDraft(inserted[activeIdx]);
+          }
+          setCoachTab('builder');
+          showToast(`Se cargaron ${payload.length} semanas (activa: ${payload[activeIdx].title})`);
+          return;
         }
-        const prevStart = idx === 0 ? (w.start_date || today) : addDaysISO(parsed.weeks[0].start_date || today, idx * 7);
-        const startDate = w.start_date || prevStart;
-        const endDate = w.end_date || addDaysISO(startDate, 6);
 
-        return {
-          coach_id: currentUser.id,
-          student_id: studentId,
-          title: w.title || `Semana ${idx + 1}`,
-          start_date: startDate,
-          end_date: endDate,
-          days_json: rawDays.map((d, dIdx) => ({
-            name: d.name || `Día ${dIdx + 1}`,
-            exercises: (d.exercises || []).map(normalizeExerciseConfig),
-          })),
-        };
-      });
+        // Modo 1 semana
+        if (!parsed.days && !parsed.days_json) {
+          throw new Error('El JSON debe incluir "weeks", "days" o "days_json".');
+        }
+        const rawDays = parsed.days_json || parsed.days || [];
 
-      // Determinar cuál semana queda activa (la que contiene a hoy; si no, la primera)
-      let activeIdx = normalizedWeeks.findIndex(
-        (w) => w.start_date <= today && today <= w.end_date
-      );
-      if (activeIdx === -1) activeIdx = 0;
+        builderDraft.days_json = rawDays.map((d, dIdx) => ({
+          name: d.name || `Día ${dIdx + 1}`,
+          exercises: (d.exercises || []).map(normalizeExerciseConfig),
+        }));
 
-      // Desactivar rutinas previas del alumno
-      const { error: deactErr } = await sb
-        .from('routines')
-        .update({ is_active: false, updated_at: new Date().toISOString() })
-        .eq('student_id', studentId)
-        .eq('is_active', true);
-      if (deactErr) throw deactErr;
-
-      const payload = normalizedWeeks.map((w, idx) => ({
-        ...w,
-        is_active: idx === activeIdx,
-      }));
-
-      const { error: insErr } = await sb.from('routines').insert(payload);
-      if (insErr) throw insErr;
-
-      toggleImportJsonModal(false);
-      document.getElementById('importJsonInput').value = '';
-      await refreshCoachData();
-      setCoachTab('students');
-      showToast(`Se cargaron ${payload.length} semanas (activa: ${payload[activeIdx].title})`);
-      return;
+        builderDraft.title = parsed.title || 'Rutina Importada';
+        builderDraft.start_date = parsed.start_date || todayISO();
+        builderDraft.end_date = parsed.end_date || '';
+        toggleImportJsonModal(false);
+        document.getElementById('importJsonInput').value = '';
+        renderBuilder();
+        showToast('Rutina importada al constructor');
+      } catch (err) {
+        errBox.textContent = `JSON inválido: ${err.message}`;
+        errBox.classList.remove('hidden');
+      }
     }
-
-    // 2. Modo 1 semana (comportamiento original)
-    if (!parsed.days && !parsed.days_json) {
-      throw new Error('El JSON debe incluir "weeks", "days" o "days_json".');
-    }
-    const rawDays = parsed.days_json || parsed.days || [];
-
-    builderDraft.days_json = rawDays.map((d, dIdx) => ({
-      name: d.name || `Día ${dIdx + 1}`,
-      exercises: (d.exercises || []).map(normalizeExerciseConfig),
-    }));
-
-    builderDraft.title = parsed.title || 'Rutina Importada';
-    builderDraft.start_date = parsed.start_date || todayISO();
-    builderDraft.end_date = parsed.end_date || '';
-    toggleImportJsonModal(false);
-    document.getElementById('importJsonInput').value = '';
-    renderBuilder();
-    showToast('Rutina importada al constructor');
-  } catch (err) {
-    errBox.textContent = `JSON inválido: ${err.message}`;
-    errBox.classList.remove('hidden');
-  }
-}
 
     function addDay() {
       builderDraft.days_json.push({ name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] });
@@ -1262,11 +1370,13 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
         renderBuilderDays();
       }
     }
-function isMainLiftExercise(ex = {}) {
+
+    function isMainLiftExercise(ex = {}) {
       if (['squat', 'bench', 'deadlift'].includes(ex.category)) return true;
       const name = String(ex.name || '').toLowerCase();
       return /(squat|sentadilla|ssb|bench|banca|larsen|deadlift|peso muerto|sumo|rumano|tempo|pausa|pause|competición|competicion)/.test(name);
     }
+
     function renderBuilderDays() {
       const container = document.getElementById('builderDaysContainer');
       const stu = coachStudents.find((s) => s.id === builderDraft.student_id) || { squat_1rm: 0, bench_1rm: 0, deadlift_1rm: 0, rounding_step: 2.5 };
@@ -1404,7 +1514,6 @@ function isMainLiftExercise(ex = {}) {
 
                   ${backdownHtml}
 
-                  <!-- Notas / Series de aproximación (manual) + Link YouTube -->
                   <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 mt-3 pt-3 border-t ${isDark ? 'border-black/10' : 'border-[#252c38]'}">
                     <div>
                       <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">${isMainLiftExercise(ex) ? 'Notas / Series de aproximación (Opcional · Manual)' : 'Notas (Opcional · Manual)'}</label>
@@ -1458,7 +1567,7 @@ function isMainLiftExercise(ex = {}) {
           .eq('student_id', builderDraft.student_id)
           .eq('is_active', true);
 
-        const { error } = await sb.from('routines').insert({
+        const { data: inserted, error } = await sb.from('routines').insert({
           coach_id: currentUser.id,
           student_id: builderDraft.student_id,
           title: builderDraft.title.trim(),
@@ -1466,9 +1575,10 @@ function isMainLiftExercise(ex = {}) {
           end_date: builderDraft.end_date || null,
           is_active: true,
           days_json: builderDraft.days_json,
-        });
+        }).select().single();
 
         if (error) throw error;
+        selectedCoachRoutineId = inserted?.id || null;
         showToast('Rutina publicada en vivo para el alumno');
         await refreshCoachData();
         setCoachTab('students');
@@ -1482,7 +1592,7 @@ function isMainLiftExercise(ex = {}) {
     }
 
     // =========================================================================
-    // VISTA ALUMNO: CARGA Y REGISTRO EN SUPABASE
+    // VISTA ALUMNO: NAVEGACIÓN ENTRE SEMANAS (BOTONES + SWIPE)
     // =========================================================================
     async function loadStudentData() {
       const container = document.getElementById('studentRoutineContent');
@@ -1493,27 +1603,21 @@ function isMainLiftExercise(ex = {}) {
           .from('routines')
           .select('*')
           .eq('student_id', currentUser.id)
-          .eq('is_active', true)
-          .order('created_at', { ascending: false })
-          .limit(1);
+          .order('start_date', { ascending: true })
+          .order('created_at', { ascending: true });
 
         if (error) throw error;
-        studentRoutine = routines && routines.length > 0 ? routines[0] : null;
-        studentLogsMap = {};
+        studentRoutines = routines || [];
 
-        if (studentRoutine) {
-          const { data: logs, error: logErr } = await sb
-            .from('workout_logs')
-            .select('*')
-            .eq('routine_id', studentRoutine.id)
-            .eq('student_id', currentUser.id);
-          if (logErr) throw logErr;
-          (logs || []).forEach((l) => {
-            studentLogsMap[l.exercise_key] = l;
-          });
+        if (studentRoutines.length > 0) {
+          const activeIdx = studentRoutines.findIndex((r) => r.is_active);
+          activeRoutineIndex = activeIdx !== -1 ? activeIdx : studentRoutines.length - 1;
+          await selectStudentRoutine(activeRoutineIndex, false);
+        } else {
+          studentRoutine = null;
+          studentLogsMap = {};
+          renderStudentView();
         }
-
-        renderStudentView();
       } catch (err) {
         console.error(err);
         container.innerHTML = `
@@ -1521,6 +1625,52 @@ function isMainLiftExercise(ex = {}) {
             No se pudo cargar tu rutina. Verificá tu conexión e intentá nuevamente.
           </div>
         `;
+      }
+    }
+
+    async function selectStudentRoutine(idx, resetDay = true) {
+      if (idx < 0 || idx >= studentRoutines.length) return;
+      activeRoutineIndex = idx;
+      studentRoutine = studentRoutines[idx];
+      if (resetDay) activeStudentDayIndex = 0;
+      studentLogsMap = {};
+
+      const { data: logs, error: logErr } = await sb
+        .from('workout_logs')
+        .select('*')
+        .eq('routine_id', studentRoutine.id)
+        .eq('student_id', currentUser.id);
+      if (!logErr) {
+        (logs || []).forEach((l) => {
+          studentLogsMap[l.exercise_key] = l;
+        });
+      }
+      renderStudentView();
+    }
+
+    function stepStudentWeek(delta) {
+      const nextIdx = activeRoutineIndex + delta;
+      if (nextIdx >= 0 && nextIdx < studentRoutines.length) {
+        selectStudentRoutine(nextIdx, true);
+      }
+    }
+
+    function handleStudentTouchStart(e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
+    }
+
+    function handleStudentTouchEnd(e) {
+      if (swipeStartX === null || swipeStartY === null || !e.changedTouches?.length) return;
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      const dy = e.changedTouches[0].clientY - swipeStartY;
+      swipeStartX = null;
+      swipeStartY = null;
+
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        if (dx < 0) stepStudentWeek(1);   // Deslizar izquierda -> semana siguiente
+        else stepStudentWeek(-1);         // Deslizar derecha -> semana anterior
       }
     }
 
@@ -1534,8 +1684,12 @@ function isMainLiftExercise(ex = {}) {
       renderStudentView();
     }
 
+    function isStudentReadOnly() {
+      return !studentRoutine || !studentRoutine.is_active;
+    }
+
     async function saveExerciseLog(exKey, updates) {
-      if (!studentRoutine) return;
+      if (!studentRoutine || isStudentReadOnly()) return;
       const existing = studentLogsMap[exKey] || {
         routine_id: studentRoutine.id,
         student_id: currentUser.id,
@@ -1581,6 +1735,7 @@ function isMainLiftExercise(ex = {}) {
 
     let topSetDebounce;
     function onStudentTopSetInput(exKey, val) {
+      if (isStudentReadOnly()) return;
       const numVal = val === '' ? null : Number(val);
       if (!studentLogsMap[exKey]) {
         studentLogsMap[exKey] = { exercise_key: exKey, top_set_weight: numVal, completed_sets: [] };
@@ -1605,6 +1760,7 @@ function isMainLiftExercise(ex = {}) {
     }
 
     async function toggleSeriesCheck(exKey, idx, totalCount) {
+      if (isStudentReadOnly()) return;
       const log = studentLogsMap[exKey] || { completed_sets: [] };
       const arr = Array.isArray(log.completed_sets) ? [...log.completed_sets] : [];
       while (arr.length < totalCount) arr.push(false);
@@ -1614,12 +1770,14 @@ function isMainLiftExercise(ex = {}) {
       renderStudentView();
       await saveExerciseLog(exKey, { completed_sets: arr });
     }
-function parseMaxSets(setsVal) {
+
+    function parseMaxSets(setsVal) {
       if (typeof setsVal === 'number') return setsVal > 0 ? setsVal : 1;
       const matches = String(setsVal ?? '').match(/\d+/g);
       if (!matches || matches.length === 0) return 1;
       return Math.max(1, ...matches.map((n) => Number(n)));
     }
+
     function renderStudentView() {
       const container = document.getElementById('studentRoutineContent');
       if (!studentRoutine) {
@@ -1633,6 +1791,7 @@ function parseMaxSets(setsVal) {
         return;
       }
 
+      const readOnly = isStudentReadOnly();
       const days = studentRoutine.days_json || [];
       if (activeStudentDayIndex >= days.length) activeStudentDayIndex = 0;
       const day = days[activeStudentDayIndex] || { name: 'Día 1', exercises: [] };
@@ -1642,6 +1801,40 @@ function parseMaxSets(setsVal) {
         deadlift: currentProfile.deadlift_1rm || 0,
       };
       const rounding = currentProfile.rounding_step || 2.5;
+
+      // Barra de semanas
+      const weekNavHtml = studentRoutines.length > 1
+        ? `
+          <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-2.5 flex items-center gap-2">
+            <button
+              onclick="stepStudentWeek(-1)"
+              ${activeRoutineIndex <= 0 ? 'disabled' : ''}
+              class="w-9 h-9 rounded-xl bg-[#1a2029] disabled:opacity-35 hover:bg-[#252c38] text-white font-bold flex items-center justify-center flex-shrink-0"
+              aria-label="Semana anterior"
+            >‹</button>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1">
+              ${studentRoutines.map((r, idx) => `
+                <button
+                  onclick="selectStudentRoutine(${idx}, true)"
+                  class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap flex-shrink-0 ${
+                    idx === activeRoutineIndex
+                      ? 'bg-white text-[#0b0d10]'
+                      : 'bg-[#0b0d10] text-slate-300 border border-[#252c38]'
+                  }"
+                >
+                  S${idx + 1}${r.is_active ? ' · Activa' : ''}
+                </button>
+              `).join('')}
+            </div>
+            <button
+              onclick="stepStudentWeek(1)"
+              ${activeRoutineIndex >= studentRoutines.length - 1 ? 'disabled' : ''}
+              class="w-9 h-9 rounded-xl bg-[#1a2029] disabled:opacity-35 hover:bg-[#252c38] text-white font-bold flex items-center justify-center flex-shrink-0"
+              aria-label="Semana siguiente"
+            >›</button>
+          </div>
+        `
+        : '';
 
       const dayTabs = days
         .map(
@@ -1763,9 +1956,10 @@ function parseMaxSets(setsVal) {
                       step="0.5"
                       inputmode="decimal"
                       placeholder="Peso"
+                      ${readOnly ? 'disabled' : ''}
                       value="${topVal ?? ''}"
                       oninput="onStudentTopSetInput('${exKey}', this.value)"
-                      class="w-24 px-3 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-base font-extrabold focus:outline-none focus:border-[#facc15]"
+                      class="w-24 px-3 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-base font-extrabold focus:outline-none focus:border-[#facc15] disabled:opacity-60"
                     />
                     <span class="text-xs font-bold text-slate-400">kg</span>
                   </div>
@@ -1780,7 +1974,6 @@ function parseMaxSets(setsVal) {
               </div>
             `;
           } else {
-            const hasWeight = ex.weight !== undefined && ex.weight !== null && ex.weight !== '';
             const schemeLabel = ex.scheme === 'ramp' ? 'Rampa' : 'Series planas';
             const loggedVal =
               log.top_set_weight !== null && log.top_set_weight !== undefined && log.top_set_weight !== ''
@@ -1805,9 +1998,10 @@ function parseMaxSets(setsVal) {
                       step="0.5"
                       inputmode="decimal"
                       placeholder="kg"
+                      ${readOnly ? 'disabled' : ''}
                       value="${escapeHtml(loggedVal)}"
                       oninput="onStudentTopSetInput('${exKey}', this.value)"
-                      class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981]"
+                      class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60"
                     />
                     <span class="text-xs font-bold text-slate-400">kg</span>
                   </div>
@@ -1823,8 +2017,8 @@ function parseMaxSets(setsVal) {
             const label = isTopBackdown ? (i === 0 ? 'TS' : `B${i}`) : `S${i + 1}`;
             checksHtml += `
               <button
-                onclick="toggleSeriesCheck('${exKey}', ${i}, ${totalChecks})"
-                class="h-11 min-w-[52px] px-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 border transition-all active:scale-95 ${
+                ${readOnly ? 'disabled' : `onclick="toggleSeriesCheck('${exKey}', ${i}, ${totalChecks})"`}
+                class="h-11 min-w-[52px] px-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 border transition-all active:scale-95 disabled:opacity-65 ${
                   done
                     ? 'bg-[#10b981] border-emerald-400 text-[#0b0d10] shadow'
                     : isDark
@@ -1858,9 +2052,13 @@ function parseMaxSets(setsVal) {
         : `${escapeHtml(studentRoutine.start_date)} → En curso`;
 
       container.innerHTML = `
+        ${weekNavHtml}
+
         <div class="bg-[#14181f] border border-[#252c38] rounded-3xl p-4">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#10b981]">Rutina Actual</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider ${readOnly ? 'text-amber-300' : 'text-[#10b981]'}">
+              ${readOnly ? 'Historial · Solo lectura' : 'Rutina Actual'}
+            </span>
             <span class="text-[11px] text-slate-400">${dateLabel}</span>
           </div>
           <h2 class="text-xl font-extrabold text-white mt-1">${escapeHtml(studentRoutine.title)}</h2>
@@ -1870,13 +2068,17 @@ function parseMaxSets(setsVal) {
           ${dayTabs}
         </div>
 
-        <div class="space-y-4">
+        <div
+          id="studentSwipeArea"
+          ontouchstart="handleStudentTouchStart(event)"
+          ontouchend="handleStudentTouchEnd(event)"
+          class="space-y-4"
+        >
           ${cards}
         </div>
       `;
     }
 
-    // Iniciar la app
     initAuth();
   </script>
 </body>
