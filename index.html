@@ -238,7 +238,6 @@
             </div>
           </div>
 
-          <!-- Navegador de semanas + Eliminar semana -->
           <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-1 min-w-0">
               <button onclick="stepCoachWeek(-1)" class="w-9 h-9 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#252c38] text-white font-bold flex items-center justify-center flex-shrink-0" title="Semana anterior">‹</button>
@@ -252,7 +251,6 @@
             </div>
           </div>
 
-          <!-- Datos generales -->
           <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-5 space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
@@ -375,6 +373,9 @@
     function escapeHtml(str) {
       return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
+    function escapeJsSingle(str) {
+      return escapeHtml(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+    }
     function todayISO() { return new Date().toISOString().split('T')[0]; }
     function addDaysISO(isoDate, daysToAdd) {
       if (!isoDate) return '';
@@ -410,6 +411,7 @@
       const bdSetsNum = Number(ex.backdownSets) || 0;
       const rawScheme = (ex.scheme || '').toString().toLowerCase();
       const scheme = ['straight', 'top_backdown', 'ramp'].includes(rawScheme) ? rawScheme : (mode === 'rpe' && bdSetsNum > 0 ? 'top_backdown' : 'straight');
+      const pctNum = ex.percent === '' || ex.percent === undefined || ex.percent === null ? 75 : Number(ex.percent);
       return {
         code: ex.code ?? ex.order ?? '',
         name: ex.name ?? '',
@@ -421,7 +423,7 @@
         scheme,
         rpeTarget: ex.rpeTarget ?? ex.rpe ?? '',
         refLift: ex.refLift || (['squat', 'bench', 'deadlift'].includes(category) ? category : 'squat'),
-        percent: ex.percent ?? 75,
+        percent: Number.isFinite(pctNum) ? pctNum : 75,
         backdownPct: ex.backdownPct ?? 10,
         backdownSets: bdSetsNum,
         backdownReps: ex.backdownReps ?? '',
@@ -437,6 +439,8 @@
         title: 'Nueva Rutina',
         start_date: todayISO(),
         end_date: '',
+        reference_1rm: null,
+        rounding_step: null,
         days_json: [{ name: 'Día 1', exercises: [normalizeExerciseConfig({ code: 'A', name: 'Squat', category: 'squat', sets: 3, reps: '8', mode: 'rpe', scheme: 'straight', rpeTarget: '7' })] }],
       };
     }
@@ -549,17 +553,23 @@
     // COACH DATA
     async function refreshCoachData() {
       try {
-        const [stuRes, rutRes, logRes] = await Promise.all([
+        const [stuRes, rutRes] = await Promise.all([
           sb.from('profiles').select('*').eq('coach_id', currentUser.id).order('full_name'),
           sb.from('routines').select('*').eq('coach_id', currentUser.id).order('start_date', { ascending: true }).order('created_at', { ascending: true }),
-          sb.from('workout_logs').select('*'),
         ]);
         if (stuRes.error) throw stuRes.error;
         if (rutRes.error) throw rutRes.error;
-        if (logRes.error) throw logRes.error;
         coachStudents = stuRes.data || [];
         coachRoutines = rutRes.data || [];
-        coachLogs = logRes.data || [];
+
+        const routineIds = coachRoutines.map((r) => r.id);
+        if (routineIds.length > 0) {
+          const logRes = await sb.from('workout_logs').select('*').in('routine_id', routineIds);
+          if (!logRes.error) coachLogs = logRes.data || [];
+        } else {
+          coachLogs = [];
+        }
+
         if (!builderDraft.student_id && coachStudents.length > 0) builderDraft.student_id = coachStudents[0].id;
         if (currentCoachTab === 'students') renderCoachStudents();
         else renderBuilder();
@@ -591,6 +601,11 @@
         if (error) throw error;
         const stu = coachStudents.find((s) => s.id === studentId);
         if (stu) stu[field] = payload[field];
+        if (String(builderDraft.student_id) === String(studentId)) {
+          builderDraft.reference_1rm = null;
+          builderDraft.rounding_step = null;
+          recalcAllBuilderPercentWeights();
+        }
         showToast('Marca actualizada en la nube');
       } catch (err) {
         console.error(err);
@@ -613,6 +628,8 @@
         title: routine.title,
         start_date: routine.start_date || todayISO(),
         end_date: routine.end_date || '',
+        reference_1rm: null,
+        rounding_step: null,
         days_json: rawDays.map((d, dIdx) => ({
           name: d.name || `Día ${dIdx + 1}`,
           exercises: (d.exercises || []).map(normalizeExerciseConfig),
@@ -659,7 +676,6 @@
       }
     }
 
-    // ELIMINAR SEMANA DIRECTAMENTE DESDE LA APP
     function requestDeleteSelectedCoachWeek() {
       if (!selectedCoachRoutineId) return;
       const week = coachRoutines.find((r) => r.id === selectedCoachRoutineId);
@@ -749,11 +765,77 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
               <button onclick="editStudentRoutineInBuilder('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-white">${studentRuts.length > 0 ? 'Ver / Editar semanas' : '+ Asignar rutina'}</button>
-              ${active ? `<button onclick="confirmArchiveRoutine('${active.id}','${escapeHtml(stu.full_name)}','${escapeHtml(active.title)}')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300">Archivar</button>` : ''}
+              ${active ? `<button onclick="confirmArchiveRoutine('${active.id}','${escapeJsSingle(stu.full_name)}','${escapeJsSingle(active.title)}')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300">Archivar</button>` : ''}
             </div>
           </div>
         `;
       }).join('');
+    }
+
+    function getStudentRmMap(student) {
+      const s = student || {};
+      return {
+        squat: Number(s.squat_1rm ?? s.squat_rm ?? s.squat1rm ?? 0) || 0,
+        bench: Number(s.bench_1rm ?? s.bench_rm ?? s.bench1rm ?? 0) || 0,
+        deadlift: Number(s.deadlift_1rm ?? s.deadlift_rm ?? s.deadlift1rm ?? 0) || 0,
+      };
+    }
+
+    function inferRefLift(ex = {}) {
+      if (ex.refLift && ['squat', 'bench', 'deadlift'].includes(ex.refLift)) return ex.refLift;
+      if (ex.category && ['squat', 'bench', 'deadlift'].includes(ex.category)) return ex.category;
+      const name = String(ex.name || '').toLowerCase();
+      if (/(squat|sentadilla|ssb)/.test(name)) return 'squat';
+      if (/(bench|banca|larsen)/.test(name)) return 'bench';
+      if (/(deadlift|peso muerto|sumo|rumano|rdl)/.test(name)) return 'deadlift';
+      return 'squat';
+    }
+
+    function getEffectiveRmContext() {
+      const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id)) || {};
+      const base = getStudentRmMap(stu);
+      const override = builderDraft.reference_1rm || {};
+      return {
+        stu,
+        rmMap: {
+          squat: Number(override.squat ?? base.squat) || 0,
+          bench: Number(override.bench ?? base.bench) || 0,
+          deadlift: Number(override.deadlift ?? base.deadlift) || 0,
+        },
+        roundingStep: Number(builderDraft.rounding_step ?? stu.rounding_step ?? 2.5) || 2.5,
+      };
+    }
+
+    function recalcAllBuilderPercentWeights() {
+      const { rmMap, roundingStep } = getEffectiveRmContext();
+      (builderDraft.days_json || []).forEach((day, dIdx) => {
+        (day.exercises || []).forEach((ex, eIdx) => {
+          if (ex.mode !== 'percent') return;
+          const refKey = inferRefLift(ex);
+          const pct = Number(ex.percent);
+          const calcWeight = Number.isFinite(pct) && refKey
+            ? roundMult((rmMap[refKey] || 0) * (pct / 100), roundingStep)
+            : 0;
+          const el = document.getElementById(`calc-weight-${dIdx}-${eIdx}`);
+          if (el) el.textContent = formatKg(calcWeight);
+        });
+      });
+    }
+
+    function setDraftReferenceRm(liftKey, rawValue) {
+      const val = Math.max(0, Number(rawValue) || 0);
+      builderDraft.reference_1rm = { ...(builderDraft.reference_1rm || {}), [liftKey]: val };
+      const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
+      if (stu) stu[`${liftKey}_1rm`] = val;
+      recalcAllBuilderPercentWeights();
+    }
+
+    function setDraftRoundingStep(rawValue) {
+      const step = Math.max(0.5, Number(rawValue) || 2.5);
+      builderDraft.rounding_step = step;
+      const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
+      if (stu) stu.rounding_step = step;
+      recalcAllBuilderPercentWeights();
     }
 
     function renderBuilder() {
@@ -795,37 +877,17 @@
       document.getElementById('builderStart').value = builderDraft.start_date || todayISO();
       document.getElementById('builderEnd').value = builderDraft.end_date || '';
 
-      const stu = coachStudents.find((s) => s.id === builderDraft.student_id);
-      const rmOverride = builderDraft.reference_1rm || {};
-      const squatRm = Number(rmOverride.squat ?? stu?.squat_1rm ?? 0) || 0;
-      const benchRm = Number(rmOverride.bench ?? stu?.bench_1rm ?? 0) || 0;
-      const deadliftRm = Number(rmOverride.deadlift ?? stu?.deadlift_1rm ?? 0) || 0;
-      const stepKg = Number(builderDraft.rounding_step ?? stu?.rounding_step ?? 2.5) || 2.5;
-      document.getElementById('builderStudentMeta').innerHTML = stu
+      const { stu, rmMap, roundingStep } = getEffectiveRmContext();
+      document.getElementById('builderStudentMeta').innerHTML = stu?.id
         ? `<span class="text-slate-400 mr-1">Referencias:</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#fff799">Squat <input type="number" step="0.5" min="0" value="${squatRm}" onchange="setDraftReferenceRm('squat',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#a4ce9a">Bench <input type="number" step="0.5" min="0" value="${benchRm}" onchange="setDraftReferenceRm('bench',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#e5927a">Deadlift <input type="number" step="0.5" min="0" value="${deadliftRm}" onchange="setDraftReferenceRm('deadlift',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-[#1a2029] text-slate-200 border border-[#252c38]">Red. <input type="number" step="0.5" min="0.5" value="${stepKg}" onchange="setDraftRoundingStep(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-12 bg-[#0b0d10] border border-[#334155] rounded px-1 text-right font-bold text-[#10b981] focus:outline-none" /> kg</span>`
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#fff799">Squat <input type="number" step="0.5" min="0" value="${rmMap.squat}" onchange="setDraftReferenceRm('squat',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#a4ce9a">Bench <input type="number" step="0.5" min="0" value="${rmMap.bench}" onchange="setDraftReferenceRm('bench',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#e5927a">Deadlift <input type="number" step="0.5" min="0" value="${rmMap.deadlift}" onchange="setDraftReferenceRm('deadlift',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-[#1a2029] text-slate-200 border border-[#252c38]">Red. <input type="number" step="0.5" min="0.5" value="${roundingStep}" onchange="setDraftRoundingStep(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-[#0b0d10] border border-[#334155] rounded px-1 text-right font-bold text-[#10b981] focus:outline-none" /> kg</span>`
         : '<span class="text-slate-400">Seleccioná un alumno.</span>';
 
       renderBuilderDays();
     }
-    function setDraftReferenceRm(liftKey, rawValue) {
-  const val = Math.max(0, Number(rawValue) || 0);
-  builderDraft.reference_1rm = { ...(builderDraft.reference_1rm || {}), [liftKey]: val };
-  const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
-  if (stu) stu[`${liftKey}_1rm`] = val;
-  renderBuilder();
-}
-
-function setDraftRoundingStep(rawValue) {
-  const step = Math.max(0.5, Number(rawValue) || 2.5);
-  builderDraft.rounding_step = step;
-  const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
-  if (stu) stu.rounding_step = step;
-  renderBuilder();
-}
 
     function onBuilderStudentChange() {
       builderDraft.student_id = document.getElementById('builderStudentSelect').value;
@@ -849,7 +911,7 @@ function setDraftRoundingStep(rawValue) {
       builderDraft.title = m ? builderDraft.title.replace(/Semana\s+\d+/i, `Semana ${parseInt(m[1], 10) + 1}`) : `${builderDraft.title || 'Rutina'} - Semana 2`;
       builderDraft.start_date = addDaysISO(builderDraft.start_date || todayISO(), 7);
       if (builderDraft.end_date) builderDraft.end_date = addDaysISO(builderDraft.end_date, 7);
-      builderDraft.days_json.forEach((d) => (d.exercises || []).forEach((ex) => { ex.weight = ''; }));
+      builderDraft.days_json.forEach((d) => (d.exercises || []).forEach((ex) => { if (ex.mode === 'fixed') ex.weight = ''; }));
       renderBuilder();
       showToast('Semana duplicada (+7 días)');
     }
@@ -860,6 +922,18 @@ function setDraftRoundingStep(rawValue) {
       errBox.classList.add('hidden');
       try {
         const parsed = JSON.parse(raw);
+
+        const importedRm = parsed.reference_1rm || parsed.rm || parsed['1rm'] || null;
+        if (importedRm && typeof importedRm === 'object') {
+          builderDraft.reference_1rm = {
+            squat: Number(importedRm.squat ?? importedRm.squat_1rm ?? 0) || 0,
+            bench: Number(importedRm.bench ?? importedRm.bench_1rm ?? 0) || 0,
+            deadlift: Number(importedRm.deadlift ?? importedRm.deadlift_1rm ?? 0) || 0,
+          };
+        }
+        if (parsed.rounding_step !== undefined) {
+          builderDraft.rounding_step = Math.max(0.5, Number(parsed.rounding_step) || 2.5);
+        }
 
         if (Array.isArray(parsed.weeks) && parsed.weeks.length > 0) {
           const studentId = builderDraft.student_id || document.getElementById('builderStudentSelect')?.value;
@@ -885,7 +959,6 @@ function setDraftRoundingStep(rawValue) {
             };
           });
 
-          // Evitar duplicados: borrar rutinas previas con mismo título o fecha de inicio para este alumno
           for (const w of normalizedWeeks) {
             const existing = coachRoutines.filter(
               (r) => r.student_id === studentId && (r.title === w.title || r.start_date === w.start_date)
@@ -903,6 +976,18 @@ function setDraftRoundingStep(rawValue) {
           const payload = normalizedWeeks.map((w, idx) => ({ ...w, is_active: idx === activeIdx }));
           const { data: inserted, error: insErr } = await sb.from('routines').insert(payload).select();
           if (insErr) throw insErr;
+
+          if (builderDraft.reference_1rm || builderDraft.rounding_step) {
+            const rm = builderDraft.reference_1rm || {};
+            const patch = {};
+            if (rm.squat) patch.squat_1rm = rm.squat;
+            if (rm.bench) patch.bench_1rm = rm.bench;
+            if (rm.deadlift) patch.deadlift_1rm = rm.deadlift;
+            if (builderDraft.rounding_step) patch.rounding_step = builderDraft.rounding_step;
+            if (Object.keys(patch).length > 0) {
+              await sb.from('profiles').update(patch).eq('id', studentId);
+            }
+          }
 
           toggleImportJsonModal(false);
           document.getElementById('importJsonInput').value = '';
@@ -936,62 +1021,29 @@ function setDraftRoundingStep(rawValue) {
       renderBuilderDays();
     }
     function removeExercise(dIdx, eIdx) { builderDraft.days_json[dIdx].exercises.splice(eIdx, 1); renderBuilderDays(); }
-    function getStudentRmMap(student) {
-  const s = student || {};
-  return {
-    squat: Number(s.squat_1rm ?? s.squat_rm ?? s.squat1rm ?? 0) || 0,
-    bench: Number(s.bench_1rm ?? s.bench_rm ?? s.bench1rm ?? 0) || 0,
-    deadlift: Number(s.deadlift_1rm ?? s.deadlift_rm ?? s.deadlift1rm ?? 0) || 0
-  };
-}
 
-function inferRefLift(ex) {
-  if (ex.refLift && ['squat', 'bench', 'deadlift'].includes(ex.refLift)) {
-    return ex.refLift;
-  }
-  if (ex.category && ['squat', 'bench', 'deadlift'].includes(ex.category)) {
-    return ex.category;
-  }
-  const name = String(ex.name || '').toLowerCase();
-  if (/(squat|sentadilla|ssb)/.test(name)) return 'squat';
-  if (/(bench|banca|larsen)/.test(name)) return 'bench';
-  if (/(deadlift|peso muerto|sumo|rumano|rdl)/.test(name)) return 'deadlift';
-  return '';
-}
+    function updateExercise(dIdx, eIdx, field, val) {
+      const ex = builderDraft?.days_json?.[dIdx]?.exercises?.[eIdx];
+      if (!ex) return;
 
-function updateExercise(dIdx, eIdx, field, val) {
-  const ex = builderDraft?.days_json?.[dIdx]?.exercises?.[eIdx];
-  if (!ex) return;
+      ex[field] = field === 'percent' ? (val === '' ? '' : Number(val)) : val;
 
-  ex[field] = val;
+      if (field === 'percent') {
+        const { rmMap, roundingStep } = getEffectiveRmContext();
+        const refKey = inferRefLift(ex);
+        const pct = Number(val);
+        const calcWeight = Number.isFinite(pct) && refKey
+          ? roundMult((rmMap[refKey] || 0) * (pct / 100), roundingStep)
+          : 0;
+        const el = document.getElementById(`calc-weight-${dIdx}-${eIdx}`);
+        if (el) el.textContent = formatKg(calcWeight);
+        return;
+      }
 
-  if (field === 'percent') {
-    const stu =
-      (typeof coachStudents !== 'undefined'
-        ? coachStudents.find((s) => String(s.id) === String(builderDraft.student_id))
-        : null) || {};
-    const rmMap = getStudentRmMap(stu);
-    const roundingStep = Number(stu.rounding_step) || 2.5;
-    const refKey = inferRefLift(ex);
-    const pct = Number(val);
-    const calcWeight =
-      Number.isFinite(pct) && refKey
-        ? roundMult((rmMap[refKey] || 0) * (pct / 100), roundingStep)
-        : 0;
-
-    const formatted = typeof formatKg === 'function' ? formatKg(calcWeight) : `${calcWeight} kg`;
-    const byId = document.getElementById(`calc-weight-${dIdx}-${eIdx}`);
-    if (byId) byId.textContent = formatted;
-
-    const byData = document.querySelector(`[data-calc-weight="${dIdx}-${eIdx}"]`);
-    if (byData) byData.textContent = formatted;
-    return;
-  }
-
-  if (['category', 'mode', 'scheme', 'refLift'].includes(field)) {
-    renderBuilderDays();
-  }
-}
+      if (['category', 'mode', 'scheme', 'refLift'].includes(field)) {
+        renderBuilderDays();
+      }
+    }
 
     function isMainLiftExercise(ex = {}) {
       if (['squat', 'bench', 'deadlift'].includes(ex.category)) return true;
@@ -1000,8 +1052,7 @@ function updateExercise(dIdx, eIdx, field, val) {
 
     function renderBuilderDays() {
       const container = document.getElementById('builderDaysContainer');
-      const stu = coachStudents.find((s) => s.id === builderDraft.student_id) || { squat_1rm: 0, bench_1rm: 0, deadlift_1rm: 0, rounding_step: 2.5 };
-      const rmMap = { squat: stu.squat_1rm, bench: stu.bench_1rm, deadlift: stu.deadlift_1rm };
+      const { rmMap, roundingStep } = getEffectiveRmContext();
       container.innerHTML = (builderDraft.days_json || []).map((day, dIdx) => {
         const exercisesHtml = (day.exercises || []).map((rawEx, eIdx) => {
           const ex = normalizeExerciseConfig(rawEx);
@@ -1009,7 +1060,8 @@ function updateExercise(dIdx, eIdx, field, val) {
           const cat = CATEGORY_STYLES[ex.category] || CATEGORY_STYLES.accessory;
           const isDark = ex.category !== 'accessory';
           const inputCls = isDark ? 'bg-white/80 text-[#1a1a1a] border border-black/15' : 'bg-[#0b0d10] text-white border border-[#252c38]';
-          const calcWeight = roundMult((rmMap[ex.refLift] || 0) * ((Number(ex.percent) || 0) / 100), stu.rounding_step);
+          const refKey = inferRefLift(ex);
+          const calcWeight = roundMult((rmMap[refKey] || 0) * ((Number(ex.percent) || 0) / 100), roundingStep);
           return `
             <div class="rounded-2xl p-4 border ${isDark ? 'border-black/15' : 'border-[#252c38]'}" style="background:${cat.bg}; color:${cat.text};">
               <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
@@ -1036,26 +1088,19 @@ function updateExercise(dIdx, eIdx, field, val) {
                   </select>
                 </div>
                 ${ex.mode === 'percent'
-  ? `<div class="lg:col-span-3">
-       <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label>
-       <div class="px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 bg-[#0b0d10] border border-[#252c38] text-white text-sm font-extrabold text-[#10b981]">
-         <div class="flex items-center gap-1">
-           <input
-             type="number"
-             min="0"
-             max="150"
-             step="1"
-             value="${ex.percent ?? ''}"
-             oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)"
-             class="w-16 bg-[#14181f] border border-[#334155] rounded-lg px-2 py-0.5 text-sm font-extrabold text-[#10b981] text-right focus:outline-none focus:border-[#10b981]"
-           />
-           <span>%</span>
-         </div>
-         <span>${formatKg(calcWeight)}</span>
-       </div>
-     </div>`
-  : `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso (kg)</label><input type="number" step="0.5" value="${ex.weight ?? ''}" oninput="updateExercise(${dIdx},${eIdx},'weight',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold ${inputCls}" /></div>
-     <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>`}
+                  ? `<div class="lg:col-span-3">
+                       <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label>
+                       <div class="px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 bg-[#0b0d10] border border-[#252c38] text-white text-sm font-extrabold">
+                         <div class="flex items-center gap-1">
+                           <input type="number" min="0" max="150" step="1" value="${escapeHtml(String(ex.percent ?? ''))}" oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)" class="w-16 bg-[#14181f] border border-[#334155] rounded-lg px-2 py-0.5 text-sm font-extrabold text-[#10b981] text-right focus:outline-none focus:border-[#10b981]" />
+                           <span class="text-[#10b981]">%</span>
+                         </div>
+                         <span id="calc-weight-${dIdx}-${eIdx}" class="text-[#10b981]">${formatKg(calcWeight)}</span>
+                       </div>
+                     </div>`
+                  : `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso (kg)</label><input type="number" step="0.5" value="${ex.weight ?? ''}" oninput="updateExercise(${dIdx},${eIdx},'weight',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold ${inputCls}" /></div>
+                     <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>`}
+                <div class="lg:col-span-6"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas</label><input type="text" value="${escapeHtml(ex.notes || '')}" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs ${inputCls}" /></div>
               </div>
             </div>
           `;
@@ -1081,6 +1126,19 @@ function updateExercise(dIdx, eIdx, field, val) {
       btn.disabled = true;
       btn.innerHTML = '<div class="spinner"></div><span>Publicando...</span>';
       try {
+        if (builderDraft.reference_1rm || builderDraft.rounding_step) {
+          const rm = builderDraft.reference_1rm || {};
+          const patch = {};
+          if (rm.squat !== undefined) patch.squat_1rm = Number(rm.squat) || 0;
+          if (rm.bench !== undefined) patch.bench_1rm = Number(rm.bench) || 0;
+          if (rm.deadlift !== undefined) patch.deadlift_1rm = Number(rm.deadlift) || 0;
+          if (builderDraft.rounding_step !== undefined) patch.rounding_step = Number(builderDraft.rounding_step) || 2.5;
+          if (Object.keys(patch).length > 0) {
+            const { error: profErr } = await sb.from('profiles').update(patch).eq('id', builderDraft.student_id);
+            if (profErr) throw profErr;
+          }
+        }
+
         await sb.from('routines').update({ is_active: false, updated_at: new Date().toISOString() }).eq('student_id', builderDraft.student_id).eq('is_active', true);
         const { data: inserted, error } = await sb.from('routines').insert({
           coach_id: currentUser.id,
@@ -1243,7 +1301,8 @@ function updateExercise(dIdx, eIdx, field, val) {
         const hasNotes = ex.notes && ex.notes.trim() !== '';
         const isNotesOpen = !!expandedWarmups[exKey];
         const loggedVal = log.top_set_weight !== null && log.top_set_weight !== undefined && log.top_set_weight !== '' ? log.top_set_weight : (ex.weight ?? '');
-        const weightDisplay = ex.mode === 'percent' ? formatKg(roundMult((rmMap[ex.refLift] || 0) * ((Number(ex.percent) || 0) / 100), rounding)) : null;
+        const refKey = inferRefLift(ex);
+        const weightDisplay = ex.mode === 'percent' ? formatKg(roundMult((rmMap[refKey] || 0) * ((Number(ex.percent) || 0) / 100), rounding)) : null;
 
         let checksHtml = '';
         const completedArr = Array.isArray(log.completed_sets) ? log.completed_sets : [];
