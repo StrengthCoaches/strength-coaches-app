@@ -1130,34 +1130,97 @@ document.getElementById('btn-save-new-password')?.addEventListener('click', asyn
       showToast('Semana duplicada (+7 días) y pesos limpiados. Revisá los RPE y publicá.');
     }
 
-    function applyImportedJson() {
-      const raw = document.getElementById('importJsonInput').value.trim();
-      const errBox = document.getElementById('importJsonError');
-      errBox.classList.add('hidden');
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed.days && !parsed.days_json) {
-          throw new Error('El JSON debe incluir una propiedad "days" o "days_json".');
-        }
-        const rawDays = parsed.days_json || parsed.days || [];
+    async function applyImportedJson() {
+  const raw = document.getElementById('importJsonInput').value.trim();
+  const errBox = document.getElementById('importJsonError');
+  errBox.classList.add('hidden');
 
-        builderDraft.days_json = rawDays.map((d, dIdx) => ({
-          name: d.name || `Día ${dIdx + 1}`,
-          exercises: (d.exercises || []).map(normalizeExerciseConfig),
-        }));
+  try {
+    const parsed = JSON.parse(raw);
 
-        builderDraft.title = parsed.title || 'Rutina Importada';
-        builderDraft.start_date = parsed.start_date || todayISO();
-        builderDraft.end_date = parsed.end_date || '';
-        toggleImportJsonModal(false);
-        document.getElementById('importJsonInput').value = '';
-        renderBuilder();
-        showToast('Rutina importada al constructor');
-      } catch (err) {
-        errBox.textContent = `JSON inválido: ${err.message}`;
-        errBox.classList.remove('hidden');
+    // 1. Modo multi-semana: { weeks: [ { title, start_date, end_date, days_json }, ... ] }
+    if (Array.isArray(parsed.weeks) && parsed.weeks.length > 0) {
+      const studentId = builderDraft.student_id || document.getElementById('builderStudentSelect')?.value;
+      if (!studentId) {
+        throw new Error('Seleccioná un alumno en el Constructor antes de importar varias semanas.');
       }
+
+      const today = todayISO();
+      const normalizedWeeks = parsed.weeks.map((w, idx) => {
+        const rawDays = w.days_json || w.days || [];
+        if (!Array.isArray(rawDays) || rawDays.length === 0) {
+          throw new Error(`La semana ${idx + 1} no tiene "days_json" ni "days".`);
+        }
+        const prevStart = idx === 0 ? (w.start_date || today) : addDaysISO(parsed.weeks[0].start_date || today, idx * 7);
+        const startDate = w.start_date || prevStart;
+        const endDate = w.end_date || addDaysISO(startDate, 6);
+
+        return {
+          coach_id: currentUser.id,
+          student_id: studentId,
+          title: w.title || `Semana ${idx + 1}`,
+          start_date: startDate,
+          end_date: endDate,
+          days_json: rawDays.map((d, dIdx) => ({
+            name: d.name || `Día ${dIdx + 1}`,
+            exercises: (d.exercises || []).map(normalizeExerciseConfig),
+          })),
+        };
+      });
+
+      // Determinar cuál semana queda activa (la que contiene a hoy; si no, la primera)
+      let activeIdx = normalizedWeeks.findIndex(
+        (w) => w.start_date <= today && today <= w.end_date
+      );
+      if (activeIdx === -1) activeIdx = 0;
+
+      // Desactivar rutinas previas del alumno
+      const { error: deactErr } = await sb
+        .from('routines')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('student_id', studentId)
+        .eq('is_active', true);
+      if (deactErr) throw deactErr;
+
+      const payload = normalizedWeeks.map((w, idx) => ({
+        ...w,
+        is_active: idx === activeIdx,
+      }));
+
+      const { error: insErr } = await sb.from('routines').insert(payload);
+      if (insErr) throw insErr;
+
+      toggleImportJsonModal(false);
+      document.getElementById('importJsonInput').value = '';
+      await refreshCoachData();
+      setCoachTab('students');
+      showToast(`Se cargaron ${payload.length} semanas (activa: ${payload[activeIdx].title})`);
+      return;
     }
+
+    // 2. Modo 1 semana (comportamiento original)
+    if (!parsed.days && !parsed.days_json) {
+      throw new Error('El JSON debe incluir "weeks", "days" o "days_json".');
+    }
+    const rawDays = parsed.days_json || parsed.days || [];
+
+    builderDraft.days_json = rawDays.map((d, dIdx) => ({
+      name: d.name || `Día ${dIdx + 1}`,
+      exercises: (d.exercises || []).map(normalizeExerciseConfig),
+    }));
+
+    builderDraft.title = parsed.title || 'Rutina Importada';
+    builderDraft.start_date = parsed.start_date || todayISO();
+    builderDraft.end_date = parsed.end_date || '';
+    toggleImportJsonModal(false);
+    document.getElementById('importJsonInput').value = '';
+    renderBuilder();
+    showToast('Rutina importada al constructor');
+  } catch (err) {
+    errBox.textContent = `JSON inválido: ${err.message}`;
+    errBox.classList.remove('hidden');
+  }
+}
 
     function addDay() {
       builderDraft.days_json.push({ name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] });
