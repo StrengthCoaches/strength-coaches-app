@@ -337,6 +337,12 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button
+                onclick="duplicateNextWeek()"
+                class="px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 font-semibold text-sm transition-all"
+              >
+                ↻ Duplicar Semana (+7 días)
+              </button>
+              <button
                 onclick="toggleImportJsonModal(true)"
                 class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-[#facc15] font-semibold text-sm transition-all"
               >
@@ -464,6 +470,17 @@
 
     function todayISO() {
       return new Date().toISOString().split('T')[0];
+    }
+
+    function addDaysISO(isoDate, daysToAdd) {
+      if (!isoDate) return '';
+      const d = new Date(`${isoDate}T00:00:00`);
+      if (isNaN(d.getTime())) return isoDate;
+      d.setDate(d.getDate() + daysToAdd);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
     }
 
     // =========================================================================
@@ -931,6 +948,39 @@
       builderDraft = createBlankDraft(builderDraft.student_id);
       renderBuilder();
       showToast('Nuevo borrador en blanco');
+    }
+
+    function duplicateNextWeek() {
+      if (!builderDraft.days_json || builderDraft.days_json.length === 0) {
+        showToast('No hay días cargados en el constructor para duplicar.', true);
+        return;
+      }
+
+      // 1. Incrementar "Semana N" -> "Semana N+1" en el título
+      const currentTitle = (builderDraft.title || '').trim();
+      const match = currentTitle.match(/Semana\s+(\d+)/i);
+      if (match) {
+        const nextNum = parseInt(match[1], 10) + 1;
+        builderDraft.title = currentTitle.replace(/Semana\s+\d+/i, `Semana ${nextNum}`);
+      } else {
+        builderDraft.title = currentTitle ? `${currentTitle} - Semana 2` : 'Semana 2';
+      }
+
+      // 2. Sumar +7 días a la fecha de inicio (y fin si existe)
+      builderDraft.start_date = addDaysISO(builderDraft.start_date || todayISO(), 7);
+      if (builderDraft.end_date) {
+        builderDraft.end_date = addDaysISO(builderDraft.end_date, 7);
+      }
+
+      // 3. Limpiar pesos en todos los ejercicios (mantiene series, reps, RPE y notas)
+      builderDraft.days_json.forEach((day) => {
+        (day.exercises || []).forEach((ex) => {
+          ex.weight = '';
+        });
+      });
+
+      renderBuilder();
+      showToast('Semana duplicada (+7 días) y pesos limpiados. Revisá los RPE y publicá.');
     }
 
     function applyImportedJson() {
@@ -1579,5 +1629,3 @@
   </script>
 </body>
 </html>
-
-
