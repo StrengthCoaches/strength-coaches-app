@@ -1083,7 +1083,11 @@
         renderBuilderDays();
       }
     }
-
+function isMainLiftExercise(ex = {}) {
+      if (['squat', 'bench', 'deadlift'].includes(ex.category)) return true;
+      const name = String(ex.name || '').toLowerCase();
+      return /(squat|sentadilla|ssb|bench|banca|larsen|deadlift|peso muerto|sumo|rumano|tempo|pausa|pause|competición|competicion)/.test(name);
+    }
     function renderBuilderDays() {
       const container = document.getElementById('builderDaysContainer');
       const stu = coachStudents.find((s) => s.id === builderDraft.student_id) || { squat_1rm: 0, bench_1rm: 0, deadlift_1rm: 0, rounding_step: 2.5 };
@@ -1224,7 +1228,7 @@
                   <!-- Notas / Series de aproximación (manual) + Link YouTube -->
                   <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 mt-3 pt-3 border-t ${isDark ? 'border-black/10' : 'border-[#252c38]'}">
                     <div>
-                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas / Series de aproximación (Opcional · Manual)</label>
+                      <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">${isMainLiftExercise(ex) ? 'Notas / Series de aproximación (Opcional · Manual)' : 'Notas (Opcional · Manual)'}</label>
                       <textarea rows="2" placeholder="Ej: 2x5x20 kg&#10;1x5x60 kg" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs focus:outline-none ${inputCls}">${escapeHtml(ex.notes || '')}</textarea>
                     </div>
                     <div>
@@ -1505,7 +1509,7 @@ function parseMaxSets(setsVal) {
                           }"
                         >
                           <span>${isNotesOpen ? '▼' : '▶'}</span>
-                          <span>Ver aproximación / notas</span>
+                          <span>${isMainLiftExercise(ex) ? 'Ver aproximación / notas' : 'Ver notas'}</span>
                         </button>
                       `
                       : ''
