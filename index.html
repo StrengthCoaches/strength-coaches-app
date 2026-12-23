@@ -144,10 +144,37 @@
             <span>Ingresar</span>
           </button>
         </form>
-
+<p class="text-center">
+  <a href="#" id="btn-forgot-password" class="text-xs text-slate-400 hover:text-[#10b981] underline transition-colors">
+    ¿Olvidaste tu contraseña?
+  </a>
+</p>
         <p class="text-[11px] text-center text-slate-500">
           Acceso exclusivo para alumnos y entrenadores autorizados.
         </p>
+        <!-- ============ MODAL RECUPERACIÓN / NUEVA CONTRASEÑA ============ -->
+<div id="recovery-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+    <h3 class="text-lg font-extrabold text-white">Nueva contraseña</h3>
+    <p class="text-xs text-slate-400">
+      Ingresá la contraseña que querés usar para entrar a Strength Coaches.
+    </p>
+    <input
+      type="password"
+      id="new-password-input"
+      placeholder="Mínimo 6 caracteres"
+      class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#10b981] transition-colors"
+    />
+    <p id="recovery-msg" class="text-xs font-medium min-h-[1rem]"></p>
+    <button
+      type="button"
+      id="btn-save-new-password"
+      class="w-full py-3.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all active:scale-[0.98]"
+    >
+      Guardar contraseña
+    </button>
+  </div>
+</div>
       </div>
     </div>
   </div>
@@ -437,6 +464,95 @@
     const SUPABASE_URL = 'https://drznvyfmbfujxmmegpgt.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_DaonEH0sGnF1ZFvsxAlVnw_097rWWZE';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // =====================================================
+// RECUPERACIÓN Y CREACIÓN DE CONTRASEÑA (SUPABASE AUTH)
+// =====================================================
+let isRecoveryMode = false;
+
+function openRecoveryModal() {
+  isRecoveryMode = true;
+  const modal = document.getElementById('recovery-modal');
+  const msg = document.getElementById('recovery-msg');
+  const input = document.getElementById('new-password-input');
+  if (msg) {
+    msg.textContent = '';
+    msg.className = 'text-xs font-medium min-h-[1rem]';
+  }
+  if (input) input.value = '';
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeRecoveryModal() {
+  isRecoveryMode = false;
+  const modal = document.getElementById('recovery-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+// 1. Enviar correo de recuperación desde el login
+document.getElementById('btn-forgot-password')?.addEventListener('click', async (e) => {
+  e.preventDefault();
+  const loginEmailInput = document.getElementById('loginEmail');
+  const email = (loginEmailInput?.value || prompt('Ingresá el correo electrónico de tu cuenta:') || '').trim();
+  if (!email) return;
+
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin
+  });
+
+  if (error) {
+    alert('Error al enviar el correo: ' + error.message);
+  } else {
+    alert('Te enviamos un correo con el enlace para crear o restablecer tu contraseña. Revisá tu bandeja de entrada o Spam.');
+  }
+});
+
+// 2. Detectar invitación o recuperación al llegar desde el enlace
+sb.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    openRecoveryModal();
+  }
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  const hash = window.location.hash || '';
+  if (hash.includes('type=recovery') || hash.includes('type=invite')) {
+    openRecoveryModal();
+  }
+});
+
+// 3. Guardar la nueva contraseña
+document.getElementById('btn-save-new-password')?.addEventListener('click', async () => {
+  const input = document.getElementById('new-password-input');
+  const msg = document.getElementById('recovery-msg');
+  const newPassword = (input?.value || '').trim();
+
+  if (newPassword.length < 6) {
+    if (msg) {
+      msg.className = 'text-xs font-medium text-rose-400 min-h-[1rem]';
+      msg.textContent = 'La contraseña debe tener al menos 6 caracteres.';
+    }
+    return;
+  }
+
+  const { error } = await sb.auth.updateUser({ password: newPassword });
+
+  if (error) {
+    if (msg) {
+      msg.className = 'text-xs font-medium text-rose-400 min-h-[1rem]';
+      msg.textContent = 'Error: ' + error.message;
+    }
+  } else {
+    if (msg) {
+      msg.className = 'text-xs font-medium text-emerald-400 min-h-[1rem]';
+      msg.textContent = '¡Contraseña guardada! Ya podés ingresar.';
+    }
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setTimeout(() => {
+      closeRecoveryModal();
+      window.location.reload();
+    }, 1000);
+  }
+});
 
     // =========================================================================
     // CONSTANTES DE MARCA Y UTILIDADES
