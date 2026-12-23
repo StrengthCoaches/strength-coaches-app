@@ -277,9 +277,14 @@
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2 pb-10">
             <button onclick="addDay()" class="px-5 py-3 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-white font-semibold text-sm transition-all">+ Agregar Día</button>
-            <button id="publishBtn" onclick="publishRoutine()" class="px-6 py-3 rounded-xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all flex items-center gap-2">
-              <span>Publicar como Rutina Activa</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="saveDraftBtn" onclick="saveCurrentWeekChanges()" class="px-5 py-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-bold text-sm transition-all">
+                Guardar cambios
+              </button>
+              <button id="publishBtn" onclick="publishRoutine()" class="px-6 py-3 rounded-xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all flex items-center gap-2">
+                <span>Publicar como Rutina Activa</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -1120,6 +1125,82 @@
       }).join('');
     }
 
+    async function saveCurrentWeekChanges() {
+      if (!builderDraft.student_id || !builderDraft.title.trim()) {
+        showToast('Seleccioná alumno y título', true);
+        return;
+      }
+
+      const btn = document.getElementById('saveDraftBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+      }
+
+      try {
+        if (builderDraft.reference_1rm || builderDraft.rounding_step) {
+          const rm = builderDraft.reference_1rm || {};
+          const patch = {};
+          if (rm.squat !== undefined) patch.squat_1rm = Number(rm.squat) || 0;
+          if (rm.bench !== undefined) patch.bench_1rm = Number(rm.bench) || 0;
+          if (rm.deadlift !== undefined) patch.deadlift_1rm = Number(rm.deadlift) || 0;
+          if (builderDraft.rounding_step !== undefined) {
+            patch.rounding_step = Number(builderDraft.rounding_step) || 2.5;
+          }
+          if (Object.keys(patch).length > 0) {
+            const { error: profErr } = await sb
+              .from('profiles')
+              .update(patch)
+              .eq('id', builderDraft.student_id);
+            if (profErr) throw profErr;
+          }
+        }
+
+        const payload = {
+          title: builderDraft.title.trim(),
+          start_date: builderDraft.start_date || todayISO(),
+          end_date: builderDraft.end_date || null,
+          days_json: builderDraft.days_json,
+          updated_at: new Date().toISOString(),
+        };
+
+        if (selectedCoachRoutineId) {
+          const { error } = await sb
+            .from('routines')
+            .update(payload)
+            .eq('id', selectedCoachRoutineId)
+            .eq('coach_id', currentUser.id);
+          if (error) throw error;
+          showToast('Cambios guardados en esta semana');
+        } else {
+          const { data: inserted, error } = await sb
+            .from('routines')
+            .insert({
+              ...payload,
+              coach_id: currentUser.id,
+              student_id: builderDraft.student_id,
+              is_active: false,
+            })
+            .select()
+            .single();
+          if (error) throw error;
+          selectedCoachRoutineId = inserted?.id || null;
+          showToast('Semana guardada en historial');
+        }
+
+        await refreshCoachData();
+        renderBuilder();
+      } catch (err) {
+        console.error(err);
+        showToast('Error al guardar cambios', true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Guardar cambios';
+        }
+      }
+    }
+
     async function publishRoutine() {
       if (!builderDraft.student_id || !builderDraft.title.trim()) { showToast('Seleccioná alumno y título', true); return; }
       const btn = document.getElementById('publishBtn');
@@ -1139,18 +1220,42 @@
           }
         }
 
-        await sb.from('routines').update({ is_active: false, updated_at: new Date().toISOString() }).eq('student_id', builderDraft.student_id).eq('is_active', true);
-        const { data: inserted, error } = await sb.from('routines').insert({
-          coach_id: currentUser.id,
-          student_id: builderDraft.student_id,
+        await sb
+          .from('routines')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('student_id', builderDraft.student_id)
+          .eq('is_active', true);
+
+        const routinePayload = {
           title: builderDraft.title.trim(),
           start_date: builderDraft.start_date || todayISO(),
           end_date: builderDraft.end_date || null,
           is_active: true,
           days_json: builderDraft.days_json,
-        }).select().single();
-        if (error) throw error;
-        selectedCoachRoutineId = inserted?.id || null;
+          updated_at: new Date().toISOString(),
+        };
+
+        if (selectedCoachRoutineId) {
+          const { error } = await sb
+            .from('routines')
+            .update(routinePayload)
+            .eq('id', selectedCoachRoutineId)
+            .eq('coach_id', currentUser.id);
+          if (error) throw error;
+        } else {
+          const { data: inserted, error } = await sb
+            .from('routines')
+            .insert({
+              ...routinePayload,
+              coach_id: currentUser.id,
+              student_id: builderDraft.student_id,
+            })
+            .select()
+            .single();
+          if (error) throw error;
+          selectedCoachRoutineId = inserted?.id || null;
+        }
+
         showToast('Rutina publicada en vivo');
         await refreshCoachData();
         setCoachTab('students');
