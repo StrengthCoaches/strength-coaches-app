@@ -1914,7 +1914,11 @@
     }
     function setStudentDay(idx) { activeStudentDayIndex = idx; renderStudentView(); }
     function toggleWarmup(key) { expandedWarmups[key] = !expandedWarmups[key]; renderStudentView(); }
-    function isStudentReadOnly() { return !studentRoutine || !studentRoutine.is_active; }
+    // Se puede anotar en la semana activa y en las anteriores (alumnos atrasados), no en las que vienen.
+    function isStudentReadOnly() {
+      const activeIdx = studentRoutines.findIndex((r) => r.is_active);
+      return !studentRoutine || activeRoutineIndex > activeIdx;
+    }
 
     let logsByRoutine = {};
     const logTimers = {};
@@ -2136,7 +2140,7 @@
         ${weekNavHtml}
         <div class="bg-[#14181f] border border-[#252c38] rounded-3xl p-4">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider ${readOnly ? 'text-amber-300' : 'text-[#10b981]'}">${readOnly ? 'Historial · Solo lectura' : 'Rutina Actual'}</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider ${readOnly ? 'text-amber-300' : 'text-[#10b981]'}">${readOnly ? 'Próxima · Solo lectura' : studentRoutine.is_active ? 'Rutina Actual' : 'Semana anterior'}</span>
             <span class="text-[11px] text-slate-400">${dateLabel}</span>
           </div>
           <h2 class="text-xl font-extrabold text-white mt-1">${escapeHtml(studentRoutine.title)}</h2>
