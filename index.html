@@ -304,8 +304,8 @@
                 <select id="builderStudentSelect" onchange="onBuilderStudentChange()" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981]"></select>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Nombre del Bloque / Rutina</label>
-                <input id="builderTitle" type="text" placeholder="Ej. Bloque 1: Acumulación" oninput="builderDraft.title = this.value" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981]" />
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Nombre de la semana</label>
+                <input id="builderTitle" type="text" placeholder="Ej. Semana 12 - TEST RM" oninput="builderDraft.title = this.value" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981]" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Fecha Inicio</label>
@@ -494,6 +494,7 @@
     // Semanas ya guardadas: si un ejercicio no tiene ID, hereda la clave vieja (d1-0) para no perder registros.
     function normalizeDays(rawDays) {
       return (Array.isArray(rawDays) ? rawDays : []).map((d, dIdx) => ({
+        id: cleanId(d.id) || `d${dIdx + 1}`,
         name: d.name || `Día ${dIdx + 1}`,
         exercises: (d.exercises || []).map((e, eIdx) => ({ ...normalizeExerciseConfig(e), id: cleanId(e.id) || `d${dIdx + 1}-${eIdx}` })),
       }));
@@ -504,6 +505,7 @@
       const used = new Set();
       return normalizeDays(rawDays).map((day, dIdx) => ({
         ...day,
+        id: newExId(),
         exercises: day.exercises.map((ex, eIdx) => {
           const original = cleanId(rawDays[dIdx].exercises?.[eIdx]?.id);
           const id = original && allowedIds.has(original) && !used.has(original) ? original : newExId();
@@ -535,26 +537,55 @@
       document.getElementById('aiSummary')?.classList.add('hidden');
     }
 
+    // "15, 12, 10, 8" o "15-12-10-8" -> una entrada por serie
+    function parsePyramid(reps) { return String(reps ?? '').split(/[^0-9]+/).filter(Boolean).slice(0, 20); }
+
+    function pyramidBoxesHtml(dIdx, eIdx, ex, inputCls) {
+      return parsePyramid(ex.reps).map((reps, i) => `<div class="w-24">
+          <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">S${i + 1} · ${reps} reps</label>
+          <input type="number" step="0.5" placeholder="kg" value="${escapeHtml(ex.pyramidWeights[i] ?? '')}" oninput="updatePyramidWeight(${dIdx},${eIdx},${i},this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" />
+        </div>`).join('');
+    }
+    function updatePyramidWeight(dIdx, eIdx, i, val) {
+      const ex = builderDraft.days_json[dIdx].exercises[eIdx];
+      while (ex.pyramidWeights.length <= i) ex.pyramidWeights.push('');
+      ex.pyramidWeights[i] = val;
+    }
+
+    function safeVideoUrl(value) {
+      let text = String(value ?? '').trim();
+      if (!text) return '';
+      if (!/^https?:\/\//i.test(text)) text = `https://${text}`;
+      try {
+        const url = new URL(text);
+        return url.hostname.includes('.') && !/\s/.test(String(value).trim()) ? url.href : '';
+      } catch (_) { return ''; }
+    }
+
     function normalizeExerciseConfig(ex = {}) {
       const rawCat = (ex.category || ex.lift || 'accessory').toString().toLowerCase();
       const category = ['squat', 'bench', 'deadlift', 'accessory'].includes(rawCat) ? rawCat : 'accessory';
       const rawMode = (ex.mode || 'rpe').toString().toLowerCase();
-      const mode = ['rpe', 'percent', 'fixed'].includes(rawMode) ? rawMode : 'rpe';
+      const mode = ['rpe', 'percent', 'fixed', 'pyramid'].includes(rawMode) ? rawMode : 'rpe';
       const bdSetsNum = Number(ex.backdownSets) || 0;
       const rawScheme = (ex.scheme || '').toString().toLowerCase();
       const scheme = ['straight', 'top_backdown', 'ramp'].includes(rawScheme) ? rawScheme : (mode === 'rpe' && bdSetsNum > 0 ? 'top_backdown' : 'straight');
       const pctNum = ex.percent === '' || ex.percent === undefined || ex.percent === null ? 75 : Number(ex.percent);
+      const pyramidWeights = (Array.isArray(ex.pyramidWeights) ? ex.pyramidWeights : []).slice(0, 20).map((w) => String(w ?? ''));
+      const pyramidSets = mode === 'pyramid' ? Math.max(1, parsePyramid(ex.reps).length) : null;
       return {
+        pyramidWeights,
+        warmup: String(ex.warmup ?? ''),
         id: cleanId(ex.id),
         liftType: ['basic', 'variant'].includes(ex.liftType) ? ex.liftType : 'auto',
         code: ex.code ?? ex.order ?? '',
         name: ex.name ?? '',
         category,
-        sets: ex.sets ?? 1,
+        sets: pyramidSets ?? ex.sets ?? 1,
         reps: ex.reps ?? '',
         weight: ex.weight !== undefined && ex.weight !== null ? ex.weight : '',
         mode,
-        scheme,
+        scheme: mode === 'pyramid' ? 'straight' : scheme,
         rpeTarget: ex.rpeTarget ?? ex.rpe ?? '',
         refLift: MAIN_LIFTS.includes(category) ? category : (MAIN_LIFTS.includes(ex.refLift) ? ex.refLift : 'squat'),
         percent: Number.isFinite(pctNum) ? pctNum : 75,
@@ -576,7 +607,7 @@
         end_date: '',
         reference_1rm: null,
         rounding_step: null,
-        days_json: [{ name: 'Día 1', exercises: [normalizeExerciseConfig({ id: newExId(), code: 'A', name: 'Squat', category: 'squat', sets: 3, reps: '8', mode: 'rpe', scheme: 'straight', rpeTarget: '7' })] }],
+        days_json: [{ id: newExId(), name: 'Día 1', exercises: [normalizeExerciseConfig({ id: newExId(), code: 'A', name: 'Squat', category: 'squat', sets: 3, reps: '8', mode: 'rpe', scheme: 'straight', rpeTarget: '7' })] }],
       };
     }
 
@@ -1087,7 +1118,7 @@
       selectedCoachRoutineId = null;
       builderDraft.isNew = true;
       const m = (builderDraft.title || '').trim().match(/Semana\s+(\d+)/i);
-      builderDraft.title = m ? builderDraft.title.replace(/Semana\s+\d+/i, `Semana ${parseInt(m[1], 10) + 1}`) : `${builderDraft.title || 'Rutina'} - Semana 2`;
+      builderDraft.title = m ? `${builderDraft.title.trim().slice(0, m.index)}Semana ${parseInt(m[1], 10) + 1}` : `${builderDraft.title || 'Rutina'} - Semana 2`;
       builderDraft.start_date = addDaysISO(builderDraft.start_date || todayISO(), 7);
       if (builderDraft.end_date) builderDraft.end_date = addDaysISO(builderDraft.end_date, 7);
       markDirty();
@@ -1129,6 +1160,7 @@
         ex[field] = next;
         return true;
       };
+      if (ex.mode === 'pyramid') return false;
       if (type === 'pct') {
         if (ex.mode !== 'percent' || ex.percent === '' || Number(ex.percent) >= 150) return false;
         ex.percent = Math.min(150, Number(ex.percent) + amount);
@@ -1279,10 +1311,11 @@
         : normalizeDays(routine.days_json).map((day) => `
           <div class="rounded-2xl border border-[#252c38] p-3">
             <p class="text-sm font-extrabold text-white mb-1">${escapeHtml(day.name)}</p>
+            ${getCoachLog(routine.id, `note-${day.id}`)?.note ? `<p class="mb-2 p-2 rounded-lg bg-amber-500/10 text-amber-200 text-xs whitespace-pre-line">💬 ${escapeHtml(getCoachLog(routine.id, `note-${day.id}`).note)}</p>` : ''}
             ${day.exercises.map((ex) => {
               const log = getCoachLog(routine.id, ex.id);
               return `<div class="py-1.5 border-t border-[#252c38] text-xs">
-                <p class="text-slate-200 font-semibold">${escapeHtml(ex.name)} <span class="text-slate-500">— plan: ${escapeHtml(ex.sets)} × ${escapeHtml(ex.reps)}${ex.mode === 'percent' ? ` al ${escapeHtml(ex.percent)}%` : ex.rpeTarget ? ` RPE ${escapeHtml(ex.rpeTarget)}` : ''}</span></p>
+                <p class="text-slate-200 font-semibold">${escapeHtml(ex.name)} <span class="text-slate-500">— plan: ${escapeHtml(ex.sets)} × ${escapeHtml(ex.reps)}${ex.mode === 'percent' ? ` al ${escapeHtml(ex.percent)}%` : ex.mode === 'pyramid' ? ` (${escapeHtml(parsePyramid(ex.reps).map((_, i) => ex.pyramidWeights[i] || '—').join(' / '))} kg)` : ex.rpeTarget ? ` RPE ${escapeHtml(ex.rpeTarget)}` : ''}</span></p>
                 <p class="${log ? 'text-[#10b981]' : 'text-slate-500'}">${log ? escapeHtml(describeLog(log)) : 'Sin registro'}</p>
               </div>`;
             }).join('')}
@@ -1375,7 +1408,7 @@
       }
     }
 
-    function addDay() { builderDraft.days_json.push({ name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] }); markDirty(); renderBuilderDays(); }
+    function addDay() { builderDraft.days_json.push({ id: newExId(), name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] }); markDirty(); renderBuilderDays(); }
     function removeDay(dIdx) { builderDraft.days_json.splice(dIdx, 1); markDirty(); renderBuilderDays(); }
     function addExercise(dIdx) {
       builderDraft.days_json[dIdx].exercises.push(normalizeExerciseConfig({ id: newExId(), code: '', name: '', category: 'accessory', sets: 3, reps: '10', mode: 'rpe', scheme: 'straight', rpeTarget: '7' }));
@@ -1392,6 +1425,17 @@
       if (field === 'backdownSets' || field === 'backdownPct') ex[field] = Math.max(0, Number(val) || 0);
       if (field === 'category' && MAIN_LIFTS.includes(val)) ex.refLift = val;
       if (field === 'scheme' && val === 'top_backdown' && !Number(ex.backdownSets)) ex.backdownSets = 3;
+      if (field === 'mode' && val === 'pyramid') {
+        if (parsePyramid(ex.reps).length < 2) ex.reps = '15, 12, 10, 8';
+        ex.sets = parsePyramid(ex.reps).length;
+        ex.scheme = 'straight';
+      }
+      if (field === 'reps' && ex.mode === 'pyramid') {
+        ex.sets = Math.max(1, parsePyramid(val).length);
+        const inputCls = MAIN_LIFTS.includes(ex.category) ? 'bg-white/80 text-[#1a1a1a] border border-black/15' : 'bg-[#0b0d10] text-white border border-[#252c38]';
+        document.getElementById(`sets-${dIdx}-${eIdx}`).value = ex.sets;
+        document.getElementById(`pyr-${dIdx}-${eIdx}`).innerHTML = pyramidBoxesHtml(dIdx, eIdx, ex, inputCls);
+      }
       if (field === 'name') {
         const auto = document.getElementById(`auto-type-${dIdx}-${eIdx}`);
         if (auto) auto.textContent = `Automático (${autoLiftType(ex) === 'basic' ? 'Básico' : 'Variante'})`;
@@ -1453,10 +1497,14 @@
                    ${MAIN_LIFTS.map((k) => `<option value="${k}" ${ex.refLift === k ? 'selected' : ''}>${CATEGORY_STYLES[k].label}</option>`).join('')}
                  </select></div>`
               : '';
-          const extraRow = `<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
+          const warmupHtml = isMain
+            ? `<div class="mt-3"><label class="${lbl}">Series de aproximación</label><textarea rows="2" placeholder="Ej: 2x5x20, 1x5x60, 1x3x80, 1x2x90" oninput="${set('warmup')}" class="${field}">${escapeHtml(ex.warmup)}</textarea></div>`
+            : '';
+          const videoHtml = `<div class="mt-3"><label class="${lbl}">Video (link de YouTube, opcional)</label><input type="url" value="${escapeHtml(ex.youtube_url)}" placeholder="https://youtu.be/..." oninput="${set('youtube_url')}" class="${field}" /></div>`;
+          const extraRow = `${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
               ${liftTypeHtml}
-              <div><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
-                <option value="straight" ${ex.scheme !== 'top_backdown' ? 'selected' : ''}>Series normales</option>
+              <div class="${ex.mode === 'pyramid' ? 'hidden' : ''}"><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
+                <option value="straight" ${ex.scheme !== 'top_backdown' ? 'selected' : ''}>Series planas</option>
                 <option value="top_backdown" ${ex.scheme === 'top_backdown' ? 'selected' : ''}>Top set + back off</option>
               </select></div>
               ${backoff}
@@ -1475,7 +1523,7 @@
                     <option value="accessory" ${ex.category === 'accessory' ? 'selected' : ''}>Accesorio</option>
                   </select>
                 </div>
-                <div class="md:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series</label><input type="text" inputmode="numeric" value="${escapeHtml(ex.sets)}" oninput="updateExercise(${dIdx},${eIdx},'sets',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>
+                <div class="md:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series</label><input id="sets-${dIdx}-${eIdx}" ${ex.mode === 'pyramid' ? 'readonly' : ''} type="text" inputmode="numeric" value="${escapeHtml(ex.sets)}" oninput="updateExercise(${dIdx},${eIdx},'sets',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>
                 <div class="md:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Reps</label><input type="text" value="${escapeHtml(ex.reps)}" oninput="updateExercise(${dIdx},${eIdx},'reps',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
                 <div class="md:col-span-1 flex justify-end"><button onclick="removeExercise(${dIdx},${eIdx})" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-200">✕</button></div>
               </div>
@@ -1485,9 +1533,12 @@
                     <option value="rpe" ${ex.mode === 'rpe' ? 'selected' : ''}>RPE</option>
                     <option value="percent" ${ex.mode === 'percent' ? 'selected' : ''}>%1RM</option>
                     <option value="fixed" ${ex.mode === 'fixed' ? 'selected' : ''}>Carga fija</option>
+                    <option value="pyramid" ${ex.mode === 'pyramid' ? 'selected' : ''}>Pirámide</option>
                   </select>
                 </div>
-                ${ex.mode === 'percent'
+                ${ex.mode === 'pyramid'
+                  ? `<div id="pyr-${dIdx}-${eIdx}" class="lg:col-span-9 flex flex-wrap gap-2">${pyramidBoxesHtml(dIdx, eIdx, ex, inputCls)}</div>`
+                  : ex.mode === 'percent'
                   ? `<div class="lg:col-span-3">
                        <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label>
                        <div class="px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 bg-[#0b0d10] border border-[#252c38] text-white text-sm font-extrabold">
@@ -1500,7 +1551,7 @@
                      </div>`
                   : `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso (kg)</label><input type="number" step="0.5" value="${ex.weight ?? ''}" oninput="updateExercise(${dIdx},${eIdx},'weight',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold ${inputCls}" /></div>
                      <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>`}
-                <div class="lg:col-span-6"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas</label><input type="text" value="${escapeHtml(ex.notes || '')}" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs ${inputCls}" /></div>
+                <div class="${ex.mode === 'pyramid' ? 'lg:col-span-12' : 'lg:col-span-6'}"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas</label><input type="text" value="${escapeHtml(ex.notes || '')}" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs ${inputCls}" /></div>
               </div>
               ${extraRow}
             </div>
@@ -1516,6 +1567,7 @@
               </div>
             </div>
             <div class="space-y-3">${exercisesHtml}</div>
+            ${selectedCoachRoutineId && getCoachLog(selectedCoachRoutineId, `note-${day.id}`)?.note ? `<p class="p-3 rounded-xl bg-amber-500/10 text-amber-200 text-sm whitespace-pre-line">💬 Nota del alumno: ${escapeHtml(getCoachLog(selectedCoachRoutineId, `note-${day.id}`).note)}</p>` : ''}
           </div>
         `;
       }).join('');
@@ -1648,6 +1700,7 @@
       const key = `${row.routine_id}|${row.exercise_key}`;
       logQueues[key] = (logQueues[key] || Promise.resolve()).then(async () => {
         const values = { top_set_weight: row.top_set_weight, completed_sets: row.completed_sets, logged_at: new Date().toISOString() };
+        if (row.note !== undefined) values.note = row.note;
         try {
           if (row.id) {
             const { error } = await sb.from('workout_logs').update(values).eq('id', row.id);
@@ -1684,6 +1737,16 @@
       clearTimeout(logTimers[key]?.id);
       const run = () => { delete logTimers[key]; queueLogSave(row); };
       logTimers[key] = { run, id: setTimeout(run, 450) };
+    }
+
+    function onStudentNoteInput(noteKey, val) {
+      if (isStudentReadOnly()) return;
+      const row = getStudentLog(studentRoutine.id, noteKey);
+      row.note = val;
+      const key = `${row.routine_id}|${noteKey}`;
+      clearTimeout(logTimers[key]?.id);
+      const run = () => { delete logTimers[key]; queueLogSave(row); };
+      logTimers[key] = { run, id: setTimeout(run, 800) };
     }
 
     function updateBackoffHint(exKey, topWeight) {
@@ -1744,9 +1807,11 @@
         const hasBackoff = ex.scheme === 'top_backdown' && ex.backdownSets > 0;
         const topSets = parseMaxSets(ex.sets);
         const totalChecks = topSets + (hasBackoff ? Number(ex.backdownSets) : 0);
-        const hasNotes = ex.notes && ex.notes.trim() !== '';
+        const hasNotes = String(ex.notes ?? '').trim() !== '';
+        const videoUrl = safeVideoUrl(ex.youtube_url);
         const isNotesOpen = !!expandedWarmups[exKey];
-        const loggedVal = log.top_set_weight !== null && log.top_set_weight !== undefined && log.top_set_weight !== '' ? log.top_set_weight : (ex.weight ?? '');
+        const isPyramid = ex.mode === 'pyramid';
+        const loggedVal = log.top_set_weight !== null && log.top_set_weight !== undefined && log.top_set_weight !== '' ? log.top_set_weight : (isPyramid ? '' : ex.weight ?? '');
         const refKey = inferRefLift(ex);
         const weightDisplay = ex.mode === 'percent' ? formatKg(roundMult((rmMap[refKey] || 0) * ((Number(ex.percent) || 0) / 100), rounding)) : null;
 
@@ -1768,6 +1833,13 @@
             </div>`;
         }
 
+        const pyramidHtml = isPyramid
+          ? `<div class="pt-2 border-t border-[#252c38] space-y-1">${parsePyramid(ex.reps).map((reps, i) => `<div class="flex justify-between text-sm font-bold"><span class="text-slate-300">S${i + 1} · ${reps} reps</span><span class="text-[#10b981]">${ex.pyramidWeights[i] ? `${escapeHtml(ex.pyramidWeights[i])} kg` : '—'}</span></div>`).join('')}</div>`
+          : '';
+        const warmupView = MAIN_LIFTS.includes(ex.category) && ex.warmup.trim()
+          ? `<div class="mt-2 p-3 rounded-2xl bg-white/65 text-[#1a1a1a] text-xs whitespace-pre-line"><p class="font-extrabold uppercase text-[10px] mb-0.5">Series de aproximación</p>${escapeHtml(ex.warmup)}</div>`
+          : '';
+
         return `
           <div class="rounded-3xl p-4 shadow-lg border ${isDark ? 'border-black/10' : 'border-[#252c38]'}" style="background:${cat.bg}; color:${cat.text};">
             <div class="flex items-center gap-1.5">
@@ -1775,14 +1847,17 @@
               <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${isDark ? 'bg-black/15 text-[#1a1a1a]' : 'bg-[#252c38] text-slate-200'}">${cat.label}</span>
             </div>
             <h3 class="text-lg font-extrabold leading-tight mt-1.5">${escapeHtml(ex.name)}</h3>
-            ${hasNotes ? `<button onclick="toggleWarmup('${exKey}')" class="mt-2 px-3 py-1.5 rounded-xl text-[11px] font-bold ${isDark ? 'bg-black/15 text-[#1a1a1a]' : 'bg-[#0b0d10] text-slate-200 border border-[#252c38]'}">${isNotesOpen ? '▼' : '▶'} ${isMainLiftExercise(ex) ? 'Ver aproximación / notas' : 'Ver notas'}</button>${isNotesOpen ? `<div class="mt-2 p-3 rounded-2xl text-xs whitespace-pre-line ${isDark ? 'bg-white/65 text-[#1a1a1a]' : 'bg-[#0b0d10] text-slate-200'}">${escapeHtml(ex.notes)}</div>` : ''}` : ''}
+            ${videoUrl ? `<a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 mr-2 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#0b0d10] text-white border border-[#252c38]">▶ Ver video</a>` : ''}
+            ${warmupView}
+            ${hasNotes ? `<button onclick="toggleWarmup('${exKey}')" class="mt-2 px-3 py-1.5 rounded-xl text-[11px] font-bold ${isDark ? 'bg-black/15 text-[#1a1a1a]' : 'bg-[#0b0d10] text-slate-200 border border-[#252c38]'}">${isNotesOpen ? '▼' : '▶'} Ver notas</button>${isNotesOpen ? `<div class="mt-2 p-3 rounded-2xl text-xs whitespace-pre-line ${isDark ? 'bg-white/65 text-[#1a1a1a]' : 'bg-[#0b0d10] text-slate-200'}">${escapeHtml(ex.notes)}</div>` : ''}` : ''}
             <div class="mt-3 p-3.5 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="text-xs font-bold text-slate-200">${escapeHtml(ex.sets)} series × ${escapeHtml(ex.reps)} reps</div>
                 ${ex.mode === 'rpe' && ex.rpeTarget && ex.rpeTarget !== '-' ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#1a2029] text-[#facc15]">RPE ${escapeHtml(ex.rpeTarget)}</span>` : ''}
               </div>
+              ${pyramidHtml}
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${ex.mode === 'percent' ? `Objetivo (${ex.percent}%)` : 'Peso usado'}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${ex.mode === 'percent' ? `Objetivo (${ex.percent}%)` : isPyramid ? 'Peso máximo usado' : 'Peso usado'}</span>
                 ${ex.mode === 'percent'
                   ? `<span class="text-lg font-extrabold text-[#10b981]">${weightDisplay}</span>`
                   : `<div class="flex items-center gap-1.5"><input id="ts_${exKey}" type="number" step="0.5" inputmode="decimal" placeholder="kg" ${readOnly ? 'disabled' : ''} value="${escapeHtml(loggedVal)}" oninput="onStudentTopSetInput('${exKey}', this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></div>`}
@@ -1793,6 +1868,16 @@
           </div>
         `;
       }).join('');
+
+      const noteKey = `note-${day.id}`;
+      const dayNote = studentLogsMap[noteKey]?.note || '';
+      const dayNoteHtml = days.length && (!readOnly || dayNote)
+        ? `<div class="bg-[#14181f] border border-[#252c38] rounded-3xl p-4 space-y-2">
+            <label for="dayNote" class="block text-sm font-extrabold text-white">Notas del día <span class="text-xs font-medium text-slate-400">(opcional)</span></label>
+            <textarea id="dayNote" rows="3" maxlength="1000" ${readOnly ? 'disabled' : ''} placeholder="¿Cómo te sentiste? ¿Algo para contarle a tu entrenador?" oninput="onStudentNoteInput('${noteKey}', this.value)" class="w-full px-3 py-2.5 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm focus:outline-none focus:border-[#10b981] disabled:opacity-60">${escapeHtml(dayNote)}</textarea>
+            ${readOnly ? '' : '<p class="text-[11px] text-slate-500">Se guarda solo.</p>'}
+          </div>`
+        : '';
 
       const dateLabel = studentRoutine.end_date ? `${escapeHtml(studentRoutine.start_date)} → ${escapeHtml(studentRoutine.end_date)}` : `${escapeHtml(studentRoutine.start_date)} → En curso`;
       container.innerHTML = `
@@ -1806,6 +1891,7 @@
         </div>
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">${dayTabs}</div>
         <div id="studentSwipeArea" ontouchstart="handleStudentTouchStart(event)" ontouchend="handleStudentTouchEnd(event)" class="space-y-4">${cards}</div>
+        ${dayNoteHtml}
       `;
     }
 
