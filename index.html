@@ -578,11 +578,49 @@
     // "15, 12, 10, 8" o "15-12-10-8" -> una entrada por serie
     function parsePyramid(reps) { return String(reps ?? '').split(/[^0-9]+/).filter(Boolean).slice(0, 20); }
 
+    const PYRAMID_PRESETS = ['20, 15, 12, 10, 8', '15, 12, 10, 8', '12, 10, 8', '10, 8, 6'];
+
+    // Plantillas + una caja por serie, con sus reps y su peso
     function pyramidBoxesHtml(dIdx, eIdx, ex, inputCls) {
-      return parsePyramid(ex.reps).map((reps, i) => `<div class="w-24">
-          <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">S${i + 1} · ${reps} reps</label>
-          <input type="number" step="0.5" placeholder="kg" value="${escapeHtml(ex.pyramidWeights[i] ?? '')}" oninput="updatePyramidWeight(${dIdx},${eIdx},${i},this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" />
+      const presets = PYRAMID_PRESETS.map((preset) => `<button type="button" onclick="setPyramidPreset(${dIdx},${eIdx},'${preset}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${inputCls}">${preset.replace(/, /g, '-')}</button>`).join('');
+      const boxes = parsePyramid(ex.reps).map((reps, i) => `<div class="w-24 space-y-1">
+          <p class="text-[10px] font-bold uppercase opacity-75">Serie ${i + 1}</p>
+          <label class="block text-[10px] font-bold opacity-75">Reps<input type="number" min="1" step="1" inputmode="numeric" value="${escapeHtml(reps)}" oninput="updatePyramidReps(${dIdx},${eIdx},${i},this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></label>
+          <label class="block text-[10px] font-bold opacity-75">Kg<input type="number" step="0.5" placeholder="kg" value="${escapeHtml(ex.pyramidWeights[i] ?? '')}" oninput="updatePyramidWeight(${dIdx},${eIdx},${i},this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></label>
         </div>`).join('');
+      return `<div class="w-full flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-bold uppercase opacity-75">Plantillas</span>${presets}</div>${boxes}`;
+    }
+    function refreshPyramid(dIdx, eIdx, redrawBoxes) {
+      const ex = builderDraft.days_json[dIdx].exercises[eIdx];
+      ex.sets = Math.max(1, parsePyramid(ex.reps).length);
+      const inputCls = MAIN_LIFTS.includes(ex.category) ? 'bg-white/80 text-[#1a1a1a] border border-black/15' : 'bg-[#0b0d10] text-white border border-[#252c38]';
+      const setsInput = document.getElementById(`sets-${dIdx}-${eIdx}`);
+      if (setsInput !== document.activeElement) setsInput.value = ex.sets;
+      const repsInput = document.getElementById(`reps-${dIdx}-${eIdx}`);
+      if (repsInput !== document.activeElement) repsInput.value = ex.reps;
+      if (redrawBoxes) document.getElementById(`pyr-${dIdx}-${eIdx}`).innerHTML = pyramidBoxesHtml(dIdx, eIdx, ex, inputCls);
+      markDirty();
+    }
+    function setPyramidPreset(dIdx, eIdx, preset) {
+      builderDraft.days_json[dIdx].exercises[eIdx].reps = preset;
+      refreshPyramid(dIdx, eIdx, true);
+    }
+    function setPyramidSets(dIdx, eIdx, val) {
+      const n = Math.min(20, Math.floor(Number(val)));
+      if (!(n >= 1)) return; // casilla vacía mientras se escribe
+      const ex = builderDraft.days_json[dIdx].exercises[eIdx];
+      const list = parsePyramid(ex.reps).slice(0, n);
+      while (list.length < n) list.push(String(Math.max(1, (Number(list[list.length - 1]) || 12) - 2)));
+      ex.reps = list.join(', ');
+      refreshPyramid(dIdx, eIdx, true);
+    }
+    function updatePyramidReps(dIdx, eIdx, i, val) {
+      if (!(Number(val) >= 1)) return;
+      const ex = builderDraft.days_json[dIdx].exercises[eIdx];
+      const list = parsePyramid(ex.reps);
+      list[i] = String(Math.floor(Number(val)));
+      ex.reps = list.join(', ');
+      refreshPyramid(dIdx, eIdx, false);
     }
     function updatePyramidWeight(dIdx, eIdx, i, val) {
       const ex = builderDraft.days_json[dIdx].exercises[eIdx];
@@ -1432,7 +1470,7 @@
               const backoff = ex.scheme === 'top_backdown' && ex.backdownSets > 0
                 ? `${ex.backdownSets} x ${ex.backdownReps || ex.reps}, -${num(ex.backdownPct)}%${ex.backdownRpe ? `, RPE ${ex.backdownRpe}` : ''}` : '';
               rows.push([stu.full_name, r.title, r.start_date, r.is_active ? 'Sí' : '', day.name, ex.code, ex.name, ex.sets, ex.reps, load, backoff, ex.warmup, ex.notes, ex.youtube_url,
-                num(log?.top_set_weight), log ? (log.completed_sets || []).filter(Boolean).length : '', dayNote]);
+                Array.isArray(log?.set_weights) ? log.set_weights.map((w) => num(w) || '—').join(' / ') : num(log?.top_set_weight), log ? (log.completed_sets || []).filter(Boolean).length : '', dayNote]);
             });
           }));
       });
@@ -1483,7 +1521,8 @@
     function describeLog(log) {
       if (!log) return '';
       const parts = [];
-      if (log.top_set_weight !== null && log.top_set_weight !== undefined) parts.push(`${log.top_set_weight} kg`);
+      if (Array.isArray(log.set_weights)) parts.push(`${log.set_weights.map((w) => w ?? '—').join(' / ')} kg`);
+      else if (log.top_set_weight !== null && log.top_set_weight !== undefined) parts.push(`${log.top_set_weight} kg`);
       const done = (log.completed_sets || []).filter(Boolean).length;
       parts.push(`${done} serie(s) marcada(s)`);
       return parts.join(' · ');
@@ -1626,12 +1665,7 @@
         ex.sets = parsePyramid(ex.reps).length;
         ex.scheme = 'straight';
       }
-      if (field === 'reps' && ex.mode === 'pyramid') {
-        ex.sets = Math.max(1, parsePyramid(val).length);
-        const inputCls = MAIN_LIFTS.includes(ex.category) ? 'bg-white/80 text-[#1a1a1a] border border-black/15' : 'bg-[#0b0d10] text-white border border-[#252c38]';
-        document.getElementById(`sets-${dIdx}-${eIdx}`).value = ex.sets;
-        document.getElementById(`pyr-${dIdx}-${eIdx}`).innerHTML = pyramidBoxesHtml(dIdx, eIdx, ex, inputCls);
-      }
+      if (field === 'reps' && ex.mode === 'pyramid') refreshPyramid(dIdx, eIdx, true);
       if (field === 'name') {
         const auto = document.getElementById(`auto-type-${dIdx}-${eIdx}`);
         if (auto) auto.textContent = `Automático (${autoLiftType(ex) === 'basic' ? 'Básico' : 'Variante'})`;
@@ -1719,8 +1753,8 @@
                     <option value="accessory" ${ex.category === 'accessory' ? 'selected' : ''}>Accesorio</option>
                   </select>
                 </div>
-                <div class="md:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series</label><input id="sets-${dIdx}-${eIdx}" ${ex.mode === 'pyramid' ? 'readonly' : ''} type="text" inputmode="numeric" value="${escapeHtml(ex.sets)}" oninput="updateExercise(${dIdx},${eIdx},'sets',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>
-                <div class="md:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Reps</label><input type="text" value="${escapeHtml(ex.reps)}" oninput="updateExercise(${dIdx},${eIdx},'reps',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
+                <div class="md:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series</label><input id="sets-${dIdx}-${eIdx}" type="text" inputmode="numeric" value="${escapeHtml(ex.sets)}" oninput="${ex.mode === 'pyramid' ? `setPyramidSets(${dIdx},${eIdx},this.value)` : `updateExercise(${dIdx},${eIdx},'sets',this.value)`}" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>
+                <div class="md:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Reps</label><input id="reps-${dIdx}-${eIdx}" type="text" value="${escapeHtml(ex.reps)}" oninput="updateExercise(${dIdx},${eIdx},'reps',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
                 <div class="md:col-span-1 flex justify-end"><button onclick="removeExercise(${dIdx},${eIdx})" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-200">✕</button></div>
               </div>
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 mt-3 pt-3 border-t ${isDark ? 'border-black/10' : 'border-[#252c38]'} items-end">
@@ -1897,6 +1931,7 @@
       logQueues[key] = (logQueues[key] || Promise.resolve()).then(async () => {
         const values = { top_set_weight: row.top_set_weight, completed_sets: row.completed_sets, logged_at: new Date().toISOString() };
         if (row.note !== undefined) values.note = row.note;
+        if (Array.isArray(row.set_weights)) values.set_weights = row.set_weights;
         try {
           if (row.id) {
             const { error } = await sb.from('workout_logs').update(values).eq('id', row.id);
@@ -1929,6 +1964,22 @@
       const row = getStudentLog(studentRoutine.id, exKey);
       row.top_set_weight = val === '' ? null : Number(val);
       updateBackoffHint(exKey, val);
+      const key = `${row.routine_id}|${exKey}`;
+      clearTimeout(logTimers[key]?.id);
+      const run = () => { delete logTimers[key]; queueLogSave(row); };
+      logTimers[key] = { run, id: setTimeout(run, 450) };
+    }
+
+    // Pirámide: guarda cada serie; el peso más alto queda como top set.
+    function onStudentSetWeightInput(exKey, idx, val) {
+      if (isStudentReadOnly()) return;
+      const row = getStudentLog(studentRoutine.id, exKey);
+      const list = Array.isArray(row.set_weights) ? [...row.set_weights] : [];
+      while (list.length <= idx) list.push(null);
+      list[idx] = val === '' ? null : Number(val);
+      row.set_weights = list;
+      const used = list.filter((w) => w !== null);
+      row.top_set_weight = used.length ? Math.max(...used) : null;
       const key = `${row.routine_id}|${exKey}`;
       clearTimeout(logTimers[key]?.id);
       const run = () => { delete logTimers[key]; queueLogSave(row); };
@@ -2029,8 +2080,12 @@
             </div>`;
         }
 
+        const setWeights = Array.isArray(log.set_weights) ? log.set_weights : [];
         const pyramidHtml = isPyramid
-          ? `<div class="pt-2 border-t border-[#252c38] space-y-1">${parsePyramid(ex.reps).map((reps, i) => `<div class="flex justify-between text-sm font-bold"><span class="text-slate-300">S${i + 1} · ${reps} reps</span><span class="text-[#10b981]">${ex.pyramidWeights[i] ? `${escapeHtml(ex.pyramidWeights[i])} kg` : '—'}</span></div>`).join('')}</div>`
+          ? `<div class="pt-2 border-t border-[#252c38] space-y-1.5">${parsePyramid(ex.reps).map((reps, i) => `<div class="flex items-center justify-between gap-2 text-sm font-bold">
+              <span class="text-slate-300">S${i + 1} · ${reps} reps${ex.pyramidWeights[i] ? `<span class="block text-[11px] text-[#10b981]">Indicado: ${escapeHtml(ex.pyramidWeights[i])} kg</span>` : ''}</span>
+              <span class="flex items-center gap-1.5"><input data-set="${exKey}" type="number" step="0.5" inputmode="decimal" placeholder="kg" aria-label="Peso de la serie ${i + 1}" ${readOnly ? 'disabled' : ''} value="${escapeHtml(setWeights[i] ?? '')}" oninput="onStudentSetWeightInput('${exKey}', ${i}, this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></span>
+            </div>`).join('')}</div>`
           : '';
         const warmupView = MAIN_LIFTS.includes(ex.category) && ex.warmup.trim()
           ? `<div class="mt-2 p-3 rounded-2xl bg-white/65 text-[#1a1a1a] text-xs whitespace-pre-line"><p class="font-extrabold uppercase text-[10px] mb-0.5">Series de aproximación</p>${escapeHtml(ex.warmup)}</div>`
@@ -2052,12 +2107,13 @@
                 ${ex.mode === 'rpe' && ex.rpeTarget && ex.rpeTarget !== '-' ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#1a2029] text-[#facc15]">RPE ${escapeHtml(ex.rpeTarget)}</span>` : ''}
               </div>
               ${pyramidHtml}
+              ${isPyramid ? '' : `
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${ex.mode === 'percent' ? `Objetivo (${ex.percent}%)` : isPyramid ? 'Peso máximo usado' : 'Peso usado'}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${ex.mode === 'percent' ? `Objetivo (${ex.percent}%)` : 'Peso usado'}</span>
                 ${ex.mode === 'percent'
                   ? `<span class="text-lg font-extrabold text-[#10b981]">${weightDisplay}</span>`
                   : `<div class="flex items-center gap-1.5"><input id="ts_${exKey}" type="number" step="0.5" inputmode="decimal" placeholder="kg" ${readOnly ? 'disabled' : ''} value="${escapeHtml(loggedVal)}" oninput="onStudentTopSetInput('${exKey}', this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></div>`}
-              </div>
+              </div>`}
               ${backoffHtml}
             </div>
             <div class="mt-3 flex flex-wrap gap-2">${checksHtml}</div>
