@@ -152,7 +152,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-lg font-extrabold text-white">Importar Rutina (JSON)</h3>
-          <p class="text-xs text-slate-400 mt-0.5">Pegá un JSON de 1 semana o multi-semana (<code>weeks</code>). Reemplaza semanas duplicadas del mismo título/fecha.</p>
+          <p class="text-xs text-slate-400 mt-0.5">Pegá un JSON de 1 semana o multi-semana (<code>weeks</code>). Nunca borra nada: todo entra como borrador oculto para el alumno.</p>
         </div>
         <button onclick="toggleImportJsonModal(false)" class="w-8 h-8 rounded-full bg-[#1a2029] text-slate-300 hover:text-white flex items-center justify-center">✕</button>
       </div>
@@ -162,6 +162,49 @@
         <button onclick="toggleImportJsonModal(false)" class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-slate-300 text-sm font-semibold">Cancelar</button>
         <button onclick="applyImportedJson()" class="px-5 py-2.5 rounded-xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] text-sm font-extrabold">Cargar / Importar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL ASISTENTE IA -->
+  <div id="aiModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">✨ Asistente de IA</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Genera un borrador. No se guarda ni se publica hasta que vos lo decidas.</p>
+        </div>
+        <button onclick="toggleAiModal(false)" class="w-8 h-8 rounded-full bg-[#1a2029] text-slate-300 flex items-center justify-center" aria-label="Cerrar">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Punto de partida</label>
+        <select id="aiBase" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm">
+          <option value="current">La semana que tengo en pantalla</option>
+          <option value="scratch">Rutina nueva desde cero</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Indicaciones</label>
+        <textarea id="aiPrompt" rows="6" maxlength="4000" placeholder="Ej: Semana siguiente. Subí 2.5% los básicos, mantené las variantes y cambiá el remo por remo con mancuerna." class="w-full px-3.5 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-slate-200 text-sm focus:outline-none focus:border-[#10b981]"></textarea>
+        <p class="text-[11px] text-slate-500 mt-1">Se envían la rutina, los 1RM y (si lo marcás) los registros. No se envían nombre ni email.</p>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-300"><input id="aiUseLogs" type="checkbox" checked /> Tener en cuenta lo que registró el alumno en esa semana</label>
+      <div id="aiError" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs"></div>
+      <div class="flex justify-end gap-2">
+        <button onclick="toggleAiModal(false)" class="px-4 py-2.5 rounded-xl bg-[#1a2029] text-slate-300 text-sm font-semibold">Cancelar</button>
+        <button id="aiSubmitBtn" onclick="runAiAssistant()" class="px-5 py-2.5 rounded-xl bg-[#10b981] text-[#0b0d10] text-sm font-extrabold flex items-center gap-2"><span>Generar borrador</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL REGISTROS DEL ALUMNO -->
+  <div id="logsModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col p-5 shadow-2xl gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="logsTitle" class="text-lg font-extrabold text-white">Registros</h3>
+        <button onclick="document.getElementById('logsModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-[#1a2029] text-slate-300 flex items-center justify-center" aria-label="Cerrar">✕</button>
+      </div>
+      <select id="logsWeekSelect" onchange="renderLogsBody(this.value)" class="px-3 py-2 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm font-semibold"></select>
+      <div id="logsBody" class="overflow-y-auto space-y-3"></div>
     </div>
   </div>
 
@@ -232,6 +275,7 @@
               <p class="text-xs sm:text-sm text-slate-400">Navegá entre semanas, eliminá las que no sirvan, duplicá o importá un bloque multi-semana.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button onclick="toggleAiModal(true)" class="px-4 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-semibold text-sm">✨ Asistente IA</button>
               <button onclick="duplicateNextWeek()" class="px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 font-semibold text-sm transition-all">↻ Duplicar Semana (+7 días)</button>
               <button onclick="toggleImportJsonModal(true)" class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-[#facc15] font-semibold text-sm transition-all">Importar JSON</button>
               <button onclick="startBlankRoutine()" class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-slate-200 font-semibold text-sm transition-all">+ En blanco</button>
@@ -246,6 +290,8 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span id="coachWeekStatusBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-400 border border-[#252c38]">Borrador</span>
+              <button id="coachLogsBtn" onclick="openLogsModal(builderDraft.student_id, selectedCoachRoutineId)" class="hidden px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold">📋 Registros</button>
+              <button id="coachVisibilityBtn" onclick="toggleWeekVisibility()" class="hidden px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold"></button>
               <button id="coachActivateWeekBtn" onclick="activateSelectedCoachWeek()" class="hidden px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">Activar esta semana</button>
               <button id="coachDeleteWeekBtn" onclick="requestDeleteSelectedCoachWeek()" class="hidden px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-xs font-bold">🗑 Eliminar esta semana</button>
             </div>
@@ -271,6 +317,33 @@
               </div>
             </div>
             <div id="builderStudentMeta" class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#252c38] text-xs"></div>
+          </div>
+
+          <div id="aiSummary" class="hidden rounded-2xl p-4 bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-100 whitespace-pre-line"></div>
+
+          <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-extrabold text-white mr-1">Progresión rápida</h3>
+              <select id="progGroup" data-nodirty class="px-3 py-2 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-xs font-semibold">
+                <option value="all">Básicos y variantes</option>
+                <option value="basic">Solo básicos</option>
+                <option value="variant">Solo variantes</option>
+              </select>
+              <select id="progLift" data-nodirty class="px-3 py-2 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-xs font-semibold">
+                <option value="all">Squat, Bench y Deadlift</option>
+                <option value="squat">Solo Squat</option>
+                <option value="bench">Solo Bench</option>
+                <option value="deadlift">Solo Deadlift</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="applyProgression('rpe')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#facc15] text-xs font-extrabold">+1 RPE</button>
+              <button onclick="applyProgression('pct', 2.5)" class="px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#10b981] text-xs font-extrabold">+2.5% RM</button>
+              <button onclick="applyProgression('pct', 5)" class="px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#10b981] text-xs font-extrabold">+5% RM</button>
+              <button onclick="applyProgression('sets')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-xs font-extrabold">+1 serie</button>
+              <button onclick="applyProgression('reps')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-xs font-extrabold">+1 rep</button>
+              <button id="progUndoBtn" onclick="undoProgression()" disabled class="px-3.5 py-2 rounded-xl border border-[#2f3848] text-slate-300 text-xs font-bold disabled:opacity-35">↶ Deshacer</button>
+            </div>
           </div>
 
           <div id="builderDaysContainer" class="space-y-5"></div>
@@ -381,7 +454,10 @@
     function escapeJsSingle(str) {
       return escapeHtml(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
     }
-    function todayISO() { return new Date().toISOString().split('T')[0]; }
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
     function addDaysISO(isoDate, daysToAdd) {
       if (!isoDate) return '';
       const d = new Date(`${isoDate}T00:00:00`);
@@ -389,6 +465,10 @@
       d.setDate(d.getDate() + daysToAdd);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
+
+    const MAIN_LIFTS = ['squat', 'bench', 'deadlift'];
+    let draftDirty = false;
+    let progressionHistory = [];
 
     let currentUser = null;
     let currentProfile = null;
@@ -408,6 +488,53 @@
     let swipeStartX = null;
     let swipeStartY = null;
 
+    function newExId() { return 'x_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    function cleanId(id) { return /^[\w-]{1,40}$/.test(String(id ?? '')) ? String(id) : ''; }
+
+    // Semanas ya guardadas: si un ejercicio no tiene ID, hereda la clave vieja (d1-0) para no perder registros.
+    function normalizeDays(rawDays) {
+      return (Array.isArray(rawDays) ? rawDays : []).map((d, dIdx) => ({
+        name: d.name || `Día ${dIdx + 1}`,
+        exercises: (d.exercises || []).map((e, eIdx) => ({ ...normalizeExerciseConfig(e), id: cleanId(e.id) || `d${dIdx + 1}-${eIdx}` })),
+      }));
+    }
+
+    // Contenido nuevo (importado o de la IA): conserva solo IDs permitidos y sin repetir.
+    function freshDays(rawDays, allowedIds = new Set()) {
+      const used = new Set();
+      return normalizeDays(rawDays).map((day, dIdx) => ({
+        ...day,
+        exercises: day.exercises.map((ex, eIdx) => {
+          const original = cleanId(rawDays[dIdx].exercises?.[eIdx]?.id);
+          const id = original && allowedIds.has(original) && !used.has(original) ? original : newExId();
+          used.add(id);
+          return { ...ex, id };
+        }),
+      }));
+    }
+
+    function parseRm(obj) {
+      if (!obj || typeof obj !== 'object') return null;
+      const out = {};
+      MAIN_LIFTS.forEach((k) => {
+        const v = Number(obj[k] ?? obj[`${k}_1rm`]);
+        if (v > 0) out[k] = v;
+      });
+      return Object.keys(out).length ? out : null;
+    }
+
+    function markDirty() { draftDirty = true; }
+    function canLeaveDraft() {
+      return !draftDirty || window.confirm('Tenés cambios sin guardar en el constructor. ¿Descartarlos?');
+    }
+    function resetDraftState() {
+      draftDirty = false;
+      progressionHistory = [];
+      const undo = document.getElementById('progUndoBtn');
+      if (undo) undo.disabled = true;
+      document.getElementById('aiSummary')?.classList.add('hidden');
+    }
+
     function normalizeExerciseConfig(ex = {}) {
       const rawCat = (ex.category || ex.lift || 'accessory').toString().toLowerCase();
       const category = ['squat', 'bench', 'deadlift', 'accessory'].includes(rawCat) ? rawCat : 'accessory';
@@ -418,6 +545,8 @@
       const scheme = ['straight', 'top_backdown', 'ramp'].includes(rawScheme) ? rawScheme : (mode === 'rpe' && bdSetsNum > 0 ? 'top_backdown' : 'straight');
       const pctNum = ex.percent === '' || ex.percent === undefined || ex.percent === null ? 75 : Number(ex.percent);
       return {
+        id: cleanId(ex.id),
+        liftType: ['basic', 'variant'].includes(ex.liftType) ? ex.liftType : 'auto',
         code: ex.code ?? ex.order ?? '',
         name: ex.name ?? '',
         category,
@@ -427,7 +556,7 @@
         mode,
         scheme,
         rpeTarget: ex.rpeTarget ?? ex.rpe ?? '',
-        refLift: ex.refLift || (['squat', 'bench', 'deadlift'].includes(category) ? category : 'squat'),
+        refLift: MAIN_LIFTS.includes(category) ? category : (MAIN_LIFTS.includes(ex.refLift) ? ex.refLift : 'squat'),
         percent: Number.isFinite(pctNum) ? pctNum : 75,
         backdownPct: ex.backdownPct ?? 10,
         backdownSets: bdSetsNum,
@@ -441,12 +570,13 @@
     function createBlankDraft(studentId) {
       return {
         student_id: studentId || '',
+        isNew: true,
         title: 'Nueva Rutina',
         start_date: todayISO(),
         end_date: '',
         reference_1rm: null,
         rounding_step: null,
-        days_json: [{ name: 'Día 1', exercises: [normalizeExerciseConfig({ code: 'A', name: 'Squat', category: 'squat', sets: 3, reps: '8', mode: 'rpe', scheme: 'straight', rpeTarget: '7' })] }],
+        days_json: [{ name: 'Día 1', exercises: [normalizeExerciseConfig({ id: newExId(), code: 'A', name: 'Squat', category: 'squat', sets: 3, reps: '8', mode: 'rpe', scheme: 'straight', rpeTarget: '7' })] }],
       };
     }
 
@@ -499,7 +629,14 @@
         showScreen('login');
       }
       sb.auth.onAuthStateChange(async (event) => {
-        if (event === 'SIGNED_OUT') { currentUser = null; currentProfile = null; showScreen('login'); }
+        if (event === 'SIGNED_OUT') {
+          currentUser = null; currentProfile = null;
+          coachStudents = []; coachRoutines = []; coachLogs = [];
+          selectedCoachRoutineId = null; builderDraft = createBlankDraft('');
+          studentRoutines = []; studentRoutine = null; logsByRoutine = {}; studentLogsMap = {};
+          resetDraftState();
+          showScreen('login');
+        }
       });
     }
 
@@ -525,7 +662,12 @@
       }
     }
 
-    async function handleSignOut() { await sb.auth.signOut(); showToast('Sesión cerrada'); }
+    async function handleSignOut() {
+      if (!canLeaveDraft()) return;
+      await flushPendingLogs();
+      await sb.auth.signOut();
+      showToast('Sesión cerrada');
+    }
 
     async function loadUserAndRoute(user) {
       currentUser = user;
@@ -567,15 +709,17 @@
         coachStudents = stuRes.data || [];
         coachRoutines = rutRes.data || [];
 
-        const routineIds = coachRoutines.map((r) => r.id);
-        if (routineIds.length > 0) {
-          const logRes = await sb.from('workout_logs').select('*').in('routine_id', routineIds);
-          if (!logRes.error) coachLogs = logRes.data || [];
-        } else {
-          coachLogs = [];
-        }
+        // La RLS ya limita los registros a los alumnos de este entrenador.
+        const logRes = await sb.from('workout_logs').select('*').order('logged_at', { ascending: false });
+        if (logRes.error) showToast('No se pudieron cargar los registros', true);
+        else coachLogs = logRes.data || [];
 
-        if (!builderDraft.student_id && coachStudents.length > 0) builderDraft.student_id = coachStudents[0].id;
+        if (!builderDraft.student_id && coachStudents.length > 0) {
+          const sid = coachStudents[0].id;
+          const first = getActiveRoutineForStudent(sid);
+          if (first) loadRoutineIntoDraft(first);
+          else builderDraft = createBlankDraft(sid);
+        }
         if (currentCoachTab === 'students') renderCoachStudents();
         else renderBuilder();
       } catch (err) {
@@ -626,28 +770,25 @@
 
     function loadRoutineIntoDraft(routine) {
       if (!routine) return;
+      resetDraftState();
       selectedCoachRoutineId = routine.id;
-      const rawDays = Array.isArray(routine.days_json) ? routine.days_json : [];
       builderDraft = {
         student_id: routine.student_id,
+        isNew: false,
         title: routine.title,
         start_date: routine.start_date || todayISO(),
         end_date: routine.end_date || '',
         reference_1rm: null,
         rounding_step: null,
-        days_json: rawDays.map((d, dIdx) => ({
-          name: d.name || `Día ${dIdx + 1}`,
-          exercises: (d.exercises || []).map(normalizeExerciseConfig),
-        })),
+        days_json: normalizeDays(routine.days_json),
       };
     }
 
     function editStudentRoutineInBuilder(studentId) {
-      const list = getRoutinesForStudent(studentId);
+      if (!canLeaveDraft()) return;
       const active = getActiveRoutineForStudent(studentId);
       if (active) loadRoutineIntoDraft(active);
-      else if (list.length > 0) loadRoutineIntoDraft(list[list.length - 1]);
-      else { selectedCoachRoutineId = null; builderDraft = createBlankDraft(studentId); }
+      else { resetDraftState(); selectedCoachRoutineId = null; builderDraft = createBlankDraft(studentId); }
       setCoachTab('builder');
     }
 
@@ -655,30 +796,49 @@
       const list = getRoutinesForStudent(builderDraft.student_id);
       if (!list.length) return;
       const idx = list.findIndex((r) => r.id === selectedCoachRoutineId);
-      const base = idx === -1 ? list.length - 1 : idx;
+      const base = idx === -1 ? list.length : idx;
       const next = Math.max(0, Math.min(list.length - 1, base + delta));
+      if (next === idx || !canLeaveDraft()) return;
       loadRoutineIntoDraft(list[next]);
       renderBuilder();
     }
 
     function onCoachWeekSelectChange(routineId) {
       const found = getRoutinesForStudent(builderDraft.student_id).find((r) => r.id === routineId);
-      if (found) { loadRoutineIntoDraft(found); renderBuilder(); }
+      if (found && canLeaveDraft()) loadRoutineIntoDraft(found);
+      renderBuilder();
+    }
+
+    // Primero desactiva las otras y después activa la elegida; verifica cada paso.
+    async function activateRoutine(routineId, studentId) {
+      const now = new Date().toISOString();
+      const off = await sb.from('routines').update({ is_active: false, updated_at: now }).eq('student_id', studentId).eq('is_active', true).neq('id', routineId);
+      if (off.error) throw off.error;
+      const on = await sb.from('routines').update({ is_active: true, is_published: true, updated_at: now }).eq('id', routineId).select('id');
+      if (on.error) throw on.error;
+      if (!on.data?.length) throw new Error('No se pudo activar la semana');
     }
 
     async function activateSelectedCoachWeek() {
       if (!selectedCoachRoutineId || !builderDraft.student_id) return;
       try {
-        await sb.from('routines').update({ is_active: false, updated_at: new Date().toISOString() }).eq('student_id', builderDraft.student_id).eq('is_active', true);
-        const { error } = await sb.from('routines').update({ is_active: true, updated_at: new Date().toISOString() }).eq('id', selectedCoachRoutineId);
-        if (error) throw error;
+        await activateRoutine(selectedCoachRoutineId, builderDraft.student_id);
         showToast('Semana activada para el alumno');
         await refreshCoachData();
-        renderBuilder();
       } catch (err) {
         console.error(err);
         showToast('Error al activar la semana', true);
       }
+    }
+
+    async function toggleWeekVisibility() {
+      const week = coachRoutines.find((r) => r.id === selectedCoachRoutineId);
+      if (!week || week.is_active) return;
+      const visible = week.is_published === false;
+      const { error } = await sb.from('routines').update({ is_published: visible, updated_at: new Date().toISOString() }).eq('id', week.id);
+      if (error) return showToast('No se pudo cambiar la visibilidad', true);
+      showToast(visible ? 'El alumno ya puede ver esta semana' : 'Semana oculta para el alumno');
+      await refreshCoachData();
     }
 
     function requestDeleteSelectedCoachWeek() {
@@ -690,22 +850,22 @@
         `¿Seguro que querés eliminar "${week.title}" (${week.start_date || ''}) y sus registros asociados? Esta acción no se puede deshacer.`,
         async () => {
           try {
-            await sb.from('workout_logs').delete().eq('routine_id', week.id);
-            const { error } = await sb.from('routines').delete().eq('id', week.id);
-            if (error) throw error;
+            const logDel = await sb.from('workout_logs').delete().eq('routine_id', week.id);
+            if (logDel.error) throw logDel.error;
+            const del = await sb.from('routines').delete().eq('id', week.id).select('id');
+            if (del.error) throw del.error;
+            if (!del.data?.length) throw new Error('No se eliminó la semana');
 
-            const remaining = coachRoutines.filter((r) => r.student_id === week.student_id && r.id !== week.id);
-            if (week.is_active && remaining.length > 0) {
-              const fallback = remaining[0];
-              await sb.from('routines').update({ is_active: true, updated_at: new Date().toISOString() }).eq('id', fallback.id);
-            }
+            // Solo se reactiva una semana que el alumno ya podía ver (nunca un borrador).
+            const fallback = coachRoutines.filter((r) => r.student_id === week.student_id && r.id !== week.id && r.is_published !== false).pop();
+            if (week.is_active && fallback) await activateRoutine(fallback.id, week.student_id);
 
-            selectedCoachRoutineId = null;
             showToast('Semana eliminada de la app');
+            selectedCoachRoutineId = null;
             await refreshCoachData();
-            const nextList = getRoutinesForStudent(builderDraft.student_id);
-            if (nextList.length > 0) loadRoutineIntoDraft(nextList.find((r) => r.is_active) || nextList[0]);
-            else builderDraft = createBlankDraft(builderDraft.student_id);
+            const next = getActiveRoutineForStudent(week.student_id);
+            if (next) loadRoutineIntoDraft(next);
+            else { resetDraftState(); builderDraft = createBlankDraft(week.student_id); }
             renderBuilder();
           } catch (err) {
             console.error(err);
@@ -769,6 +929,7 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
+              <button onclick="openLogsModal('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">📋 Registros</button>
               <button onclick="editStudentRoutineInBuilder('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-white">${studentRuts.length > 0 ? 'Ver / Editar semanas' : '+ Asignar rutina'}</button>
               ${active ? `<button onclick="confirmArchiveRoutine('${active.id}','${escapeJsSingle(stu.full_name)}','${escapeJsSingle(active.title)}')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300">Archivar</button>` : ''}
             </div>
@@ -828,19 +989,29 @@
     }
 
     function setDraftReferenceRm(liftKey, rawValue) {
-      const val = Math.max(0, Number(rawValue) || 0);
-      builderDraft.reference_1rm = { ...(builderDraft.reference_1rm || {}), [liftKey]: val };
-      const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
-      if (stu) stu[`${liftKey}_1rm`] = val;
-      recalcAllBuilderPercentWeights();
+      const val = Number(rawValue);
+      const override = { ...(builderDraft.reference_1rm || {}) };
+      if (val > 0) override[liftKey] = val; else delete override[liftKey];
+      builderDraft.reference_1rm = override;
+      renderBuilderDays();
     }
 
     function setDraftRoundingStep(rawValue) {
-      const step = Math.max(0.5, Number(rawValue) || 2.5);
-      builderDraft.rounding_step = step;
-      const stu = coachStudents.find((s) => String(s.id) === String(builderDraft.student_id));
-      if (stu) stu.rounding_step = step;
-      recalcAllBuilderPercentWeights();
+      builderDraft.rounding_step = Math.max(0.5, Number(rawValue) || 2.5);
+      renderBuilderDays();
+    }
+
+    // Guarda en el perfil solo las marcas que realmente se cargaron (nunca pisa con 0).
+    async function saveDraftRm(draft) {
+      const patch = {};
+      const rm = parseRm(draft.reference_1rm) || {};
+      Object.entries(rm).forEach(([k, v]) => { patch[`${k}_1rm`] = v; });
+      if (draft.rounding_step > 0) patch.rounding_step = draft.rounding_step;
+      if (!Object.keys(patch).length) return;
+      const { error } = await sb.from('profiles').update(patch).eq('id', draft.student_id);
+      if (error) throw error;
+      const stu = coachStudents.find((s) => s.id === draft.student_id);
+      if (stu) Object.assign(stu, patch);
     }
 
     function renderBuilder() {
@@ -853,30 +1024,28 @@
       const activateBtn = document.getElementById('coachActivateWeekBtn');
       const deleteBtn = document.getElementById('coachDeleteWeekBtn');
 
-      if (weekList.length > 0) {
-        if (!selectedCoachRoutineId || !weekList.some((r) => r.id === selectedCoachRoutineId)) {
-          const active = weekList.find((r) => r.is_active) || weekList[weekList.length - 1];
-          selectedCoachRoutineId = active.id;
-        }
-        weekSel.innerHTML = weekList.map((r, i) => `<option value="${r.id}" ${r.id === selectedCoachRoutineId ? 'selected' : ''}>S${i + 1}: ${escapeHtml(r.title)} (${r.start_date || ''})${r.is_active ? ' · ACTIVA' : ''}</option>`).join('');
-        const currentWeekObj = weekList.find((r) => r.id === selectedCoachRoutineId);
-        deleteBtn.classList.remove('hidden');
-        if (currentWeekObj?.is_active) {
-          statusBadge.textContent = 'Semana Activa';
-          statusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-          activateBtn.classList.add('hidden');
-        } else {
-          statusBadge.textContent = 'Guardada / Historial';
-          statusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-300 border border-[#252c38]';
-          activateBtn.classList.remove('hidden');
-        }
-      } else {
-        weekSel.innerHTML = '<option value="">Sin semanas guardadas aún</option>';
-        statusBadge.textContent = 'Borrador nuevo';
-        statusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-400 border border-[#252c38]';
-        activateBtn.classList.add('hidden');
-        deleteBtn.classList.add('hidden');
-      }
+      // El borrador nunca se "engancha" solo a una semana guardada: así no puede pisarla.
+      if (!builderDraft.isNew && !weekList.some((r) => r.id === selectedCoachRoutineId)) builderDraft.isNew = true;
+      if (builderDraft.isNew) selectedCoachRoutineId = null;
+
+      const label = (r, i) => `S${i + 1}: ${escapeHtml(r.title)} (${r.start_date || ''})${r.is_active ? ' · ACTIVA' : r.is_published === false ? ' · borrador' : ''}`;
+      const newOption = builderDraft.isNew ? `<option value="" selected>${weekList.length ? 'Borrador nuevo (sin guardar)' : 'Sin semanas guardadas aún'}</option>` : '';
+      weekSel.innerHTML = newOption + weekList.map((r, i) => `<option value="${r.id}" ${r.id === selectedCoachRoutineId ? 'selected' : ''}>${label(r, i)}</option>`).join('');
+
+      const week = weekList.find((r) => r.id === selectedCoachRoutineId);
+      const visibilityBtn = document.getElementById('coachVisibilityBtn');
+      const hidden = week?.is_published === false;
+      const badge = !week ? ['Borrador nuevo', 'bg-[#1a2029] text-slate-400 border-[#252c38]']
+        : week.is_active ? ['Semana Activa', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30']
+        : hidden ? ['Borrador · el alumno no la ve', 'bg-amber-500/15 text-amber-300 border-amber-500/30']
+        : ['Historial · visible', 'bg-[#1a2029] text-slate-300 border-[#252c38]'];
+      statusBadge.textContent = badge[0];
+      statusBadge.className = `text-xs font-semibold px-2.5 py-1 rounded-full border ${badge[1]}`;
+      deleteBtn.classList.toggle('hidden', !week);
+      document.getElementById('coachLogsBtn').classList.toggle('hidden', !week);
+      activateBtn.classList.toggle('hidden', !week || week.is_active);
+      visibilityBtn.classList.toggle('hidden', !week || week.is_active);
+      visibilityBtn.textContent = hidden ? 'Mostrar al alumno' : 'Ocultar al alumno';
 
       document.getElementById('builderTitle').value = builderDraft.title || '';
       document.getElementById('builderStart').value = builderDraft.start_date || todayISO();
@@ -895,14 +1064,17 @@
     }
 
     function onBuilderStudentChange() {
-      builderDraft.student_id = document.getElementById('builderStudentSelect').value;
-      const list = getRoutinesForStudent(builderDraft.student_id);
-      if (list.length > 0) loadRoutineIntoDraft(list.find((r) => r.is_active) || list[list.length - 1]);
-      else { selectedCoachRoutineId = null; builderDraft = createBlankDraft(builderDraft.student_id); }
+      const studentId = document.getElementById('builderStudentSelect').value;
+      if (!canLeaveDraft()) return renderBuilder();
+      const active = getActiveRoutineForStudent(studentId);
+      if (active) loadRoutineIntoDraft(active);
+      else { resetDraftState(); selectedCoachRoutineId = null; builderDraft = createBlankDraft(studentId); }
       renderBuilder();
     }
 
     function startBlankRoutine() {
+      if (!canLeaveDraft()) return;
+      resetDraftState();
       selectedCoachRoutineId = null;
       builderDraft = createBlankDraft(builderDraft.student_id);
       renderBuilder();
@@ -911,14 +1083,210 @@
 
     function duplicateNextWeek() {
       if (!builderDraft.days_json?.length) return;
+      resetDraftState();
       selectedCoachRoutineId = null;
+      builderDraft.isNew = true;
       const m = (builderDraft.title || '').trim().match(/Semana\s+(\d+)/i);
       builderDraft.title = m ? builderDraft.title.replace(/Semana\s+\d+/i, `Semana ${parseInt(m[1], 10) + 1}`) : `${builderDraft.title || 'Rutina'} - Semana 2`;
       builderDraft.start_date = addDaysISO(builderDraft.start_date || todayISO(), 7);
       if (builderDraft.end_date) builderDraft.end_date = addDaysISO(builderDraft.end_date, 7);
-      builderDraft.days_json.forEach((d) => (d.exercises || []).forEach((ex) => { if (ex.mode === 'fixed') ex.weight = ''; }));
+      markDirty();
       renderBuilder();
-      showToast('Semana duplicada (+7 días)');
+      showToast('Semana duplicada (+7 días), todavía sin guardar');
+    }
+
+    // PROGRESIONES
+    const BASIC_NAMES = {
+      squat: ['squat', 'back squat', 'sentadilla', 'sentadilla trasera', 'sentadilla con barra'],
+      bench: ['bench', 'bench press', 'press banca', 'press de banca', 'press banco', 'press de banco', 'press banco plano'],
+      deadlift: ['deadlift', 'peso muerto', 'conventional deadlift', 'peso muerto convencional', 'sumo deadlift', 'peso muerto sumo'],
+    };
+
+    function autoLiftType(ex) {
+      const name = String(ex.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/\b(competition|competicion|comp|low bar|high bar|barra baja|barra alta)\b/g, ' ')
+        .replace(/[().,-]/g, ' ').replace(/\s+/g, ' ').trim();
+      return BASIC_NAMES[ex.category]?.includes(name) ? 'basic' : 'variant';
+    }
+    function liftGroup(ex) {
+      if (!MAIN_LIFTS.includes(ex.category)) return null;
+      return ex.liftType === 'basic' || ex.liftType === 'variant' ? ex.liftType : autoLiftType(ex);
+    }
+
+    // Suma a "8", "6-8" o "7,5". Devuelve null si no es un número (AMRAP, vacío, etc.).
+    function bumpValue(value, delta, max = 999) {
+      const text = String(value ?? '').trim();
+      if (!/^@?\s*\d+([.,]\d+)?(\s*[-–\/a]\s*\d+([.,]\d+)?)?$/i.test(text)) return null;
+      const out = text.replace(/\d+([.,]\d+)?/g, (n) => String(Math.min(max, Number(n.replace(',', '.')) + delta)));
+      return out === text ? null : out;
+    }
+
+    function progressExercise(ex, type, amount) {
+      const hasBackoff = ex.scheme === 'top_backdown' && ex.backdownSets > 0;
+      const apply = (field, delta, max) => {
+        const next = bumpValue(ex[field], delta, max);
+        if (next === null) return false;
+        ex[field] = next;
+        return true;
+      };
+      if (type === 'pct') {
+        if (ex.mode !== 'percent' || ex.percent === '' || Number(ex.percent) >= 150) return false;
+        ex.percent = Math.min(150, Number(ex.percent) + amount);
+        return true;
+      }
+      if (type === 'rpe') {
+        if (ex.mode === 'percent') return false;
+        const top = apply('rpeTarget', 1, 10);
+        const back = hasBackoff && apply('backdownRpe', 1, 10);
+        return top || back;
+      }
+      if (type === 'sets') {
+        if (hasBackoff) { ex.backdownSets = Number(ex.backdownSets) + 1; return true; }
+        return apply('sets', 1);
+      }
+      const top = apply('reps', 1);
+      const back = hasBackoff && apply('backdownReps', 1);
+      return top || back;
+    }
+
+    function applyProgression(type, amount) {
+      const group = document.getElementById('progGroup').value;
+      const lift = document.getElementById('progLift').value;
+      const snapshot = JSON.stringify(builderDraft.days_json);
+      let changed = 0;
+      const skipped = [];
+      (builderDraft.days_json || []).forEach((day) => (day.exercises || []).forEach((ex) => {
+        const g = liftGroup(ex);
+        if (!g || (group !== 'all' && g !== group) || (lift !== 'all' && ex.category !== lift)) return;
+        if (progressExercise(ex, type, amount)) changed++;
+        else skipped.push(ex.name || 'sin nombre');
+      }));
+      if (changed) {
+        progressionHistory.push(snapshot);
+        document.getElementById('progUndoBtn').disabled = false;
+        markDirty();
+        renderBuilderDays();
+      }
+      showToast(`${changed} ejercicio(s) modificado(s)${skipped.length ? `. Sin cambios: ${skipped.join(', ')}` : ''}`, !changed);
+    }
+
+    function undoProgression() {
+      const snapshot = progressionHistory.pop();
+      if (!snapshot) return;
+      builderDraft.days_json = JSON.parse(snapshot);
+      document.getElementById('progUndoBtn').disabled = !progressionHistory.length;
+      renderBuilderDays();
+      showToast('Progresión deshecha');
+    }
+
+    // ASISTENTE IA
+    function toggleAiModal(show) {
+      if (show && !builderDraft.student_id) return showToast('Seleccioná un alumno', true);
+      document.getElementById('aiError').classList.add('hidden');
+      document.getElementById('aiModal').classList.toggle('hidden', !show);
+    }
+
+    async function runAiAssistant() {
+      const prompt = document.getElementById('aiPrompt').value.trim();
+      const fromCurrent = document.getElementById('aiBase').value === 'current';
+      const errBox = document.getElementById('aiError');
+      const btn = document.getElementById('aiSubmitBtn');
+      errBox.classList.add('hidden');
+      if (!prompt) { errBox.textContent = 'Escribí qué querés que haga.'; errBox.classList.remove('hidden'); return; }
+      if (!fromCurrent && !canLeaveDraft()) return;
+
+      const draft = builderDraft;
+      const { rmMap, roundingStep } = getEffectiveRmContext();
+      const useLogs = fromCurrent && selectedCoachRoutineId && document.getElementById('aiUseLogs').checked;
+      const registros = useLogs
+        ? draft.days_json.flatMap((d) => d.exercises.map((ex) => {
+            const log = getCoachLog(selectedCoachRoutineId, ex.id);
+            return log ? { id: ex.id, ejercicio: ex.name, peso_kg: log.top_set_weight, series_hechas: (log.completed_sets || []).filter(Boolean).length } : null;
+          }).filter(Boolean))
+        : [];
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div><span>Generando (puede tardar 1-2 min)...</span>';
+      try {
+        const { data, error } = await sb.functions.invoke('asistente-rutina', {
+          body: {
+            instruccion: prompt,
+            base: fromCurrent ? { titulo: draft.title, days: draft.days_json } : null,
+            rm: rmMap,
+            redondeo: roundingStep,
+            registros,
+          },
+        });
+        if (error) {
+          let detail = '';
+          try { detail = (await error.context.json()).error; } catch (_) { /* sin detalle */ }
+          throw new Error(detail || error.message);
+        }
+        if (!Array.isArray(data?.days) || !data.days.length) throw new Error('La IA no devolvió una rutina válida.');
+        // Si mientras tanto cerraste la ventana o cambiaste de semana, se descarta.
+        if (document.getElementById('aiModal').classList.contains('hidden') || builderDraft !== draft) return;
+
+        const allowed = new Set(fromCurrent ? draft.days_json.flatMap((d) => d.exercises.map((e) => e.id)) : []);
+        const start = fromCurrent ? addDaysISO(draft.start_date || todayISO(), 7) : todayISO();
+        const days = freshDays(data.days, allowed);
+        resetDraftState();
+        selectedCoachRoutineId = null;
+        builderDraft = { ...createBlankDraft(draft.student_id), title: data.title || 'Rutina generada', start_date: start, end_date: addDaysISO(start, 6), days_json: days };
+        markDirty();
+        toggleAiModal(false);
+        renderBuilder();
+        const box = document.getElementById('aiSummary');
+        box.textContent = `Borrador de la IA. Revisalo antes de publicar.\n${data.summary || ''}`;
+        box.classList.remove('hidden');
+      } catch (err) {
+        console.error(err);
+        errBox.textContent = `No se pudo generar: ${err.message}`;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Generar borrador</span>';
+      }
+    }
+
+    // REGISTROS (entrenador)
+    function getCoachLog(routineId, exId) {
+      return coachLogs.find((l) => l.routine_id === routineId && l.exercise_key === exId) || null;
+    }
+    function describeLog(log) {
+      if (!log) return '';
+      const parts = [];
+      if (log.top_set_weight !== null && log.top_set_weight !== undefined) parts.push(`${log.top_set_weight} kg`);
+      const done = (log.completed_sets || []).filter(Boolean).length;
+      parts.push(`${done} serie(s) marcada(s)`);
+      return parts.join(' · ');
+    }
+
+    async function openLogsModal(studentId, routineId) {
+      await refreshCoachData();
+      const list = getRoutinesForStudent(studentId);
+      const stu = coachStudents.find((s) => s.id === studentId);
+      const selected = routineId || getActiveRoutineForStudent(studentId)?.id || '';
+      document.getElementById('logsTitle').textContent = `Registros de ${stu?.full_name || 'alumno'}`;
+      document.getElementById('logsWeekSelect').innerHTML = list.map((r, i) => `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>S${i + 1}: ${escapeHtml(r.title)} (${r.start_date || ''})</option>`).join('');
+      renderLogsBody(selected);
+      document.getElementById('logsModal').classList.remove('hidden');
+    }
+
+    function renderLogsBody(routineId) {
+      const routine = coachRoutines.find((r) => r.id === routineId);
+      document.getElementById('logsBody').innerHTML = !routine
+        ? '<p class="text-sm text-slate-400">Este alumno todavía no tiene semanas.</p>'
+        : normalizeDays(routine.days_json).map((day) => `
+          <div class="rounded-2xl border border-[#252c38] p-3">
+            <p class="text-sm font-extrabold text-white mb-1">${escapeHtml(day.name)}</p>
+            ${day.exercises.map((ex) => {
+              const log = getCoachLog(routine.id, ex.id);
+              return `<div class="py-1.5 border-t border-[#252c38] text-xs">
+                <p class="text-slate-200 font-semibold">${escapeHtml(ex.name)} <span class="text-slate-500">— plan: ${escapeHtml(ex.sets)} × ${escapeHtml(ex.reps)}${ex.mode === 'percent' ? ` al ${escapeHtml(ex.percent)}%` : ex.rpeTarget ? ` RPE ${escapeHtml(ex.rpeTarget)}` : ''}</span></p>
+                <p class="${log ? 'text-[#10b981]' : 'text-slate-500'}">${log ? escapeHtml(describeLog(log)) : 'Sin registro'}</p>
+              </div>`;
+            }).join('')}
+          </div>`).join('');
     }
 
     async function applyImportedJson() {
@@ -928,110 +1296,106 @@
       try {
         const parsed = JSON.parse(raw);
 
-        const importedRm = parsed.reference_1rm || parsed.rm || parsed['1rm'] || null;
-        if (importedRm && typeof importedRm === 'object') {
-          builderDraft.reference_1rm = {
-            squat: Number(importedRm.squat ?? importedRm.squat_1rm ?? 0) || 0,
-            bench: Number(importedRm.bench ?? importedRm.bench_1rm ?? 0) || 0,
-            deadlift: Number(importedRm.deadlift ?? importedRm.deadlift_1rm ?? 0) || 0,
-          };
-        }
-        if (parsed.rounding_step !== undefined) {
-          builderDraft.rounding_step = Math.max(0.5, Number(parsed.rounding_step) || 2.5);
-        }
+        const importedRm = parseRm(parsed.reference_1rm || parsed.rm || parsed['1rm']);
+        const importedStep = Number(parsed.rounding_step) > 0 ? Math.max(0.5, Number(parsed.rounding_step)) : null;
+        const studentId = builderDraft.student_id;
+        if (!studentId) throw new Error('Seleccioná un alumno antes de importar.');
+        const readDays = (w, label) => {
+          const rawDays = w.days_json || w.days;
+          if (!Array.isArray(rawDays) || !rawDays.length) throw new Error(`${label} no tiene días.`);
+          return freshDays(rawDays);
+        };
+        const closeImport = () => {
+          toggleImportJsonModal(false);
+          document.getElementById('importJsonInput').value = '';
+        };
 
         if (Array.isArray(parsed.weeks) && parsed.weeks.length > 0) {
-          const studentId = builderDraft.student_id || document.getElementById('builderStudentSelect')?.value;
-          if (!studentId) throw new Error('Seleccioná un alumno antes de importar varias semanas.');
-
-          const today = todayISO();
-          const normalizedWeeks = parsed.weeks.map((w, idx) => {
-            const rawDays = w.days_json || w.days || [];
-            if (!Array.isArray(rawDays) || rawDays.length === 0) throw new Error(`La semana ${idx + 1} no tiene días.`);
-            const baseStart = parsed.weeks[0].start_date || today;
-            const startDate = w.start_date || addDaysISO(baseStart, idx * 7);
-            const endDate = w.end_date || addDaysISO(startDate, 6);
+          const baseStart = parsed.weeks[0].start_date || todayISO();
+          const payload = parsed.weeks.map((w, idx) => {
+            const start = w.start_date || addDaysISO(baseStart, idx * 7);
             return {
               coach_id: currentUser.id,
               student_id: studentId,
               title: w.title || `Semana ${idx + 1}`,
-              start_date: startDate,
-              end_date: endDate,
-              days_json: rawDays.map((d, dIdx) => ({
-                name: d.name || `Día ${dIdx + 1}`,
-                exercises: (d.exercises || []).map(normalizeExerciseConfig),
-              })),
+              start_date: start,
+              end_date: w.end_date || addDaysISO(start, 6),
+              days_json: readDays(w, `La semana ${idx + 1}`),
+              is_active: false,
+              is_published: false,
             };
           });
-
-          for (const w of normalizedWeeks) {
-            const existing = coachRoutines.filter(
-              (r) => r.student_id === studentId && (r.title === w.title || r.start_date === w.start_date)
-            );
-            for (const old of existing) {
-              await sb.from('workout_logs').delete().eq('routine_id', old.id);
-              await sb.from('routines').delete().eq('id', old.id);
+          if (!canLeaveDraft()) return;
+          const repeated = payload.filter((w) => getRoutinesForStudent(studentId).some((r) => r.title === w.title || r.start_date === w.start_date)).length;
+          openConfirmModal(
+            'Importar semanas',
+            `Se van a agregar ${payload.length} semana(s) como borradores. No se borra nada.`
+              + (repeated ? ` Atención: ${repeated} tienen el mismo título o fecha que otra ya guardada.` : '')
+              + (importedRm || importedStep ? ' También se actualizan las marcas 1RM / redondeo incluidos en el JSON.' : ''),
+            async () => {
+              try {
+                const { data: inserted, error } = await sb.from('routines').insert(payload).select();
+                if (error) throw error;
+                await saveDraftRm({ student_id: studentId, reference_1rm: importedRm, rounding_step: importedStep });
+                closeImport();
+                await refreshCoachData();
+                if (inserted?.[0]) loadRoutineIntoDraft(inserted[0]);
+                setCoachTab('builder');
+                showToast(`Importadas ${payload.length} semanas como borrador`);
+              } catch (err) {
+                console.error(err);
+                showToast('No se pudo completar la importación', true);
+              }
             }
-          }
-
-          let activeIdx = normalizedWeeks.findIndex((w) => w.start_date <= today && today <= w.end_date);
-          if (activeIdx === -1) activeIdx = 0;
-
-          await sb.from('routines').update({ is_active: false, updated_at: new Date().toISOString() }).eq('student_id', studentId).eq('is_active', true);
-          const payload = normalizedWeeks.map((w, idx) => ({ ...w, is_active: idx === activeIdx }));
-          const { data: inserted, error: insErr } = await sb.from('routines').insert(payload).select();
-          if (insErr) throw insErr;
-
-          if (builderDraft.reference_1rm || builderDraft.rounding_step) {
-            const rm = builderDraft.reference_1rm || {};
-            const patch = {};
-            if (rm.squat) patch.squat_1rm = rm.squat;
-            if (rm.bench) patch.bench_1rm = rm.bench;
-            if (rm.deadlift) patch.deadlift_1rm = rm.deadlift;
-            if (builderDraft.rounding_step) patch.rounding_step = builderDraft.rounding_step;
-            if (Object.keys(patch).length > 0) {
-              await sb.from('profiles').update(patch).eq('id', studentId);
-            }
-          }
-
-          toggleImportJsonModal(false);
-          document.getElementById('importJsonInput').value = '';
-          await refreshCoachData();
-          if (inserted?.[activeIdx]) loadRoutineIntoDraft(inserted[activeIdx]);
-          setCoachTab('builder');
-          showToast(`Importadas ${payload.length} semanas sin duplicados`);
+          );
           return;
         }
 
-        if (!parsed.days && !parsed.days_json) throw new Error('El JSON debe incluir "weeks", "days" o "days_json".');
-        const rawDays = parsed.days_json || parsed.days || [];
-        builderDraft.days_json = rawDays.map((d, dIdx) => ({ name: d.name || `Día ${dIdx + 1}`, exercises: (d.exercises || []).map(normalizeExerciseConfig) }));
-        builderDraft.title = parsed.title || 'Rutina Importada';
-        builderDraft.start_date = parsed.start_date || todayISO();
-        builderDraft.end_date = parsed.end_date || '';
-        toggleImportJsonModal(false);
-        document.getElementById('importJsonInput').value = '';
+        const days = readDays(parsed, 'El JSON');
+        if (!canLeaveDraft()) return;
+        const previous = builderDraft;
+        resetDraftState();
+        selectedCoachRoutineId = null;
+        builderDraft = {
+          ...createBlankDraft(studentId),
+          title: parsed.title || 'Rutina Importada',
+          start_date: parsed.start_date || todayISO(),
+          end_date: parsed.end_date || '',
+          reference_1rm: importedRm || previous.reference_1rm,
+          rounding_step: importedStep || previous.rounding_step,
+          days_json: days,
+        };
+        markDirty();
+        closeImport();
         renderBuilder();
-        showToast('Rutina importada al constructor');
+        showToast('Rutina importada como borrador nuevo');
       } catch (err) {
-        errBox.textContent = `JSON inválido: ${err.message}`;
+        errBox.textContent = `No se pudo importar: ${err.message}`;
         errBox.classList.remove('hidden');
       }
     }
 
-    function addDay() { builderDraft.days_json.push({ name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] }); renderBuilderDays(); }
-    function removeDay(dIdx) { builderDraft.days_json.splice(dIdx, 1); renderBuilderDays(); }
+    function addDay() { builderDraft.days_json.push({ name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] }); markDirty(); renderBuilderDays(); }
+    function removeDay(dIdx) { builderDraft.days_json.splice(dIdx, 1); markDirty(); renderBuilderDays(); }
     function addExercise(dIdx) {
-      builderDraft.days_json[dIdx].exercises.push(normalizeExerciseConfig({ code: '', name: '', category: 'accessory', sets: 3, reps: '10', mode: 'rpe', scheme: 'straight', rpeTarget: '7' }));
+      builderDraft.days_json[dIdx].exercises.push(normalizeExerciseConfig({ id: newExId(), code: '', name: '', category: 'accessory', sets: 3, reps: '10', mode: 'rpe', scheme: 'straight', rpeTarget: '7' }));
+      markDirty();
       renderBuilderDays();
     }
-    function removeExercise(dIdx, eIdx) { builderDraft.days_json[dIdx].exercises.splice(eIdx, 1); renderBuilderDays(); }
+    function removeExercise(dIdx, eIdx) { builderDraft.days_json[dIdx].exercises.splice(eIdx, 1); markDirty(); renderBuilderDays(); }
 
     function updateExercise(dIdx, eIdx, field, val) {
       const ex = builderDraft?.days_json?.[dIdx]?.exercises?.[eIdx];
       if (!ex) return;
 
       ex[field] = field === 'percent' ? (val === '' ? '' : Number(val)) : val;
+      if (field === 'backdownSets' || field === 'backdownPct') ex[field] = Math.max(0, Number(val) || 0);
+      if (field === 'category' && MAIN_LIFTS.includes(val)) ex.refLift = val;
+      if (field === 'scheme' && val === 'top_backdown' && !Number(ex.backdownSets)) ex.backdownSets = 3;
+      if (field === 'name') {
+        const auto = document.getElementById(`auto-type-${dIdx}-${eIdx}`);
+        if (auto) auto.textContent = `Automático (${autoLiftType(ex) === 'basic' ? 'Básico' : 'Variante'})`;
+      }
 
       if (field === 'percent') {
         const { rmMap, roundingStep } = getEffectiveRmContext();
@@ -1067,6 +1431,37 @@
           const inputCls = isDark ? 'bg-white/80 text-[#1a1a1a] border border-black/15' : 'bg-[#0b0d10] text-white border border-[#252c38]';
           const refKey = inferRefLift(ex);
           const calcWeight = roundMult((rmMap[refKey] || 0) * ((Number(ex.percent) || 0) / 100), roundingStep);
+          const isMain = MAIN_LIFTS.includes(ex.category);
+          const log = selectedCoachRoutineId ? getCoachLog(selectedCoachRoutineId, ex.id) : null;
+          const lbl = 'block text-[10px] font-bold uppercase opacity-75 mb-1';
+          const field = `w-full px-2 py-2 rounded-xl text-sm font-semibold ${inputCls}`;
+          const set = (name) => `updateExercise(${dIdx},${eIdx},'${name}',this.value)`;
+          const backoff = ex.scheme === 'top_backdown'
+            ? `<div><label class="${lbl}">Series back off</label><input type="number" min="0" value="${escapeHtml(ex.backdownSets)}" oninput="${set('backdownSets')}" class="${field}" /></div>
+               <div><label class="${lbl}">Reps back off</label><input type="text" value="${escapeHtml(ex.backdownReps)}" oninput="${set('backdownReps')}" class="${field}" /></div>
+               <div><label class="${lbl}">Baja de carga %</label><input type="number" min="0" step="0.5" value="${escapeHtml(ex.backdownPct)}" oninput="${set('backdownPct')}" class="${field}" /></div>
+               <div><label class="${lbl}">RPE back off</label><input type="text" value="${escapeHtml(ex.backdownRpe)}" oninput="${set('backdownRpe')}" class="${field}" /></div>`
+            : '';
+          const liftTypeHtml = isMain
+            ? `<div><label class="${lbl}">Tipo</label><select onchange="${set('liftType')}" class="${field}">
+                 <option id="auto-type-${dIdx}-${eIdx}" value="auto" ${ex.liftType === 'auto' ? 'selected' : ''}>Automático (${autoLiftType(ex) === 'basic' ? 'Básico' : 'Variante'})</option>
+                 <option value="basic" ${ex.liftType === 'basic' ? 'selected' : ''}>Básico</option>
+                 <option value="variant" ${ex.liftType === 'variant' ? 'selected' : ''}>Variante</option>
+               </select></div>`
+            : ex.mode === 'percent'
+              ? `<div><label class="${lbl}">% sobre 1RM de</label><select onchange="${set('refLift')}" class="${field}">
+                   ${MAIN_LIFTS.map((k) => `<option value="${k}" ${ex.refLift === k ? 'selected' : ''}>${CATEGORY_STYLES[k].label}</option>`).join('')}
+                 </select></div>`
+              : '';
+          const extraRow = `<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
+              ${liftTypeHtml}
+              <div><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
+                <option value="straight" ${ex.scheme !== 'top_backdown' ? 'selected' : ''}>Series normales</option>
+                <option value="top_backdown" ${ex.scheme === 'top_backdown' ? 'selected' : ''}>Top set + back off</option>
+              </select></div>
+              ${backoff}
+            </div>
+            ${log ? `<p class="mt-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0b0d10] text-[#10b981]">📋 Registrado por el alumno: ${escapeHtml(describeLog(log))}</p>` : ''}`;
           return `
             <div class="rounded-2xl p-4 border ${isDark ? 'border-black/15' : 'border-[#252c38]'}" style="background:${cat.bg}; color:${cat.text};">
               <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
@@ -1080,7 +1475,7 @@
                     <option value="accessory" ${ex.category === 'accessory' ? 'selected' : ''}>Accesorio</option>
                   </select>
                 </div>
-                <div class="md:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series</label><input type="number" min="1" value="${ex.sets}" oninput="updateExercise(${dIdx},${eIdx},'sets',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>
+                <div class="md:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Series</label><input type="text" inputmode="numeric" value="${escapeHtml(ex.sets)}" oninput="updateExercise(${dIdx},${eIdx},'sets',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>
                 <div class="md:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Reps</label><input type="text" value="${escapeHtml(ex.reps)}" oninput="updateExercise(${dIdx},${eIdx},'reps',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
                 <div class="md:col-span-1 flex justify-end"><button onclick="removeExercise(${dIdx},${eIdx})" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-200">✕</button></div>
               </div>
@@ -1097,7 +1492,7 @@
                        <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label>
                        <div class="px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 bg-[#0b0d10] border border-[#252c38] text-white text-sm font-extrabold">
                          <div class="flex items-center gap-1">
-                           <input type="number" min="0" max="150" step="1" value="${escapeHtml(String(ex.percent ?? ''))}" oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)" class="w-16 bg-[#14181f] border border-[#334155] rounded-lg px-2 py-0.5 text-sm font-extrabold text-[#10b981] text-right focus:outline-none focus:border-[#10b981]" />
+                           <input type="number" min="0" max="150" step="0.5" value="${escapeHtml(String(ex.percent ?? ''))}" oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)" class="w-16 bg-[#14181f] border border-[#334155] rounded-lg px-2 py-0.5 text-sm font-extrabold text-[#10b981] text-right focus:outline-none focus:border-[#10b981]" />
                            <span class="text-[#10b981]">%</span>
                          </div>
                          <span id="calc-weight-${dIdx}-${eIdx}" class="text-[#10b981]">${formatKg(calcWeight)}</span>
@@ -1107,6 +1502,7 @@
                      <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>`}
                 <div class="lg:col-span-6"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas</label><input type="text" value="${escapeHtml(ex.notes || '')}" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs ${inputCls}" /></div>
               </div>
+              ${extraRow}
             </div>
           `;
         }).join('');
@@ -1125,148 +1521,53 @@
       }).join('');
     }
 
-    async function saveCurrentWeekChanges() {
-      if (!builderDraft.student_id || !builderDraft.title.trim()) {
-        showToast('Seleccioná alumno y título', true);
-        return;
-      }
-
-      const btn = document.getElementById('saveDraftBtn');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Guardando...';
-      }
-
+    async function persistDraft(publish) {
+      const draft = builderDraft;
+      if (!draft.student_id || !draft.title.trim()) { showToast('Seleccioná alumno y título', true); return; }
+      const saveBtn = document.getElementById('saveDraftBtn');
+      const publishBtn = document.getElementById('publishBtn');
+      saveBtn.disabled = publishBtn.disabled = true;
+      const btn = publish ? publishBtn : saveBtn;
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = publish ? '<div class="spinner"></div><span>Publicando...</span>' : 'Guardando...';
       try {
-        if (builderDraft.reference_1rm || builderDraft.rounding_step) {
-          const rm = builderDraft.reference_1rm || {};
-          const patch = {};
-          if (rm.squat !== undefined) patch.squat_1rm = Number(rm.squat) || 0;
-          if (rm.bench !== undefined) patch.bench_1rm = Number(rm.bench) || 0;
-          if (rm.deadlift !== undefined) patch.deadlift_1rm = Number(rm.deadlift) || 0;
-          if (builderDraft.rounding_step !== undefined) {
-            patch.rounding_step = Number(builderDraft.rounding_step) || 2.5;
-          }
-          if (Object.keys(patch).length > 0) {
-            const { error: profErr } = await sb
-              .from('profiles')
-              .update(patch)
-              .eq('id', builderDraft.student_id);
-            if (profErr) throw profErr;
-          }
-        }
-
+        await saveDraftRm(draft);
         const payload = {
-          title: builderDraft.title.trim(),
-          start_date: builderDraft.start_date || todayISO(),
-          end_date: builderDraft.end_date || null,
-          days_json: builderDraft.days_json,
+          title: draft.title.trim(),
+          start_date: draft.start_date || todayISO(),
+          end_date: draft.end_date || null,
+          days_json: draft.days_json,
           updated_at: new Date().toISOString(),
         };
-
-        if (selectedCoachRoutineId) {
-          const { error } = await sb
-            .from('routines')
-            .update(payload)
-            .eq('id', selectedCoachRoutineId)
-            .eq('coach_id', currentUser.id);
+        let routineId = draft.isNew ? null : selectedCoachRoutineId;
+        if (routineId) {
+          const { data, error } = await sb.from('routines').update(payload).eq('id', routineId).eq('coach_id', currentUser.id).select('id');
           if (error) throw error;
-          showToast('Cambios guardados en esta semana');
+          if (!data?.length) throw new Error('No se actualizó la semana');
         } else {
-          const { data: inserted, error } = await sb
-            .from('routines')
-            .insert({
-              ...payload,
-              coach_id: currentUser.id,
-              student_id: builderDraft.student_id,
-              is_active: false,
-            })
-            .select()
-            .single();
+          const { data, error } = await sb.from('routines')
+            .insert({ ...payload, coach_id: currentUser.id, student_id: draft.student_id, is_active: false, is_published: false })
+            .select().single();
           if (error) throw error;
-          selectedCoachRoutineId = inserted?.id || null;
-          showToast('Semana guardada en historial');
+          routineId = data.id;
+          draft.isNew = false;
+          selectedCoachRoutineId = routineId;
         }
-
+        if (publish) await activateRoutine(routineId, draft.student_id);
+        draftDirty = false;
+        showToast(publish ? 'Rutina publicada en vivo' : 'Cambios guardados');
         await refreshCoachData();
-        renderBuilder();
+        if (publish) setCoachTab('students');
       } catch (err) {
         console.error(err);
-        showToast('Error al guardar cambios', true);
+        showToast(publish ? 'Error al publicar' : 'Error al guardar cambios', true);
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Guardar cambios';
-        }
+        saveBtn.disabled = publishBtn.disabled = false;
+        btn.innerHTML = originalHtml;
       }
     }
-
-    async function publishRoutine() {
-      if (!builderDraft.student_id || !builderDraft.title.trim()) { showToast('Seleccioná alumno y título', true); return; }
-      const btn = document.getElementById('publishBtn');
-      btn.disabled = true;
-      btn.innerHTML = '<div class="spinner"></div><span>Publicando...</span>';
-      try {
-        if (builderDraft.reference_1rm || builderDraft.rounding_step) {
-          const rm = builderDraft.reference_1rm || {};
-          const patch = {};
-          if (rm.squat !== undefined) patch.squat_1rm = Number(rm.squat) || 0;
-          if (rm.bench !== undefined) patch.bench_1rm = Number(rm.bench) || 0;
-          if (rm.deadlift !== undefined) patch.deadlift_1rm = Number(rm.deadlift) || 0;
-          if (builderDraft.rounding_step !== undefined) patch.rounding_step = Number(builderDraft.rounding_step) || 2.5;
-          if (Object.keys(patch).length > 0) {
-            const { error: profErr } = await sb.from('profiles').update(patch).eq('id', builderDraft.student_id);
-            if (profErr) throw profErr;
-          }
-        }
-
-        await sb
-          .from('routines')
-          .update({ is_active: false, updated_at: new Date().toISOString() })
-          .eq('student_id', builderDraft.student_id)
-          .eq('is_active', true);
-
-        const routinePayload = {
-          title: builderDraft.title.trim(),
-          start_date: builderDraft.start_date || todayISO(),
-          end_date: builderDraft.end_date || null,
-          is_active: true,
-          days_json: builderDraft.days_json,
-          updated_at: new Date().toISOString(),
-        };
-
-        if (selectedCoachRoutineId) {
-          const { error } = await sb
-            .from('routines')
-            .update(routinePayload)
-            .eq('id', selectedCoachRoutineId)
-            .eq('coach_id', currentUser.id);
-          if (error) throw error;
-        } else {
-          const { data: inserted, error } = await sb
-            .from('routines')
-            .insert({
-              ...routinePayload,
-              coach_id: currentUser.id,
-              student_id: builderDraft.student_id,
-            })
-            .select()
-            .single();
-          if (error) throw error;
-          selectedCoachRoutineId = inserted?.id || null;
-        }
-
-        showToast('Rutina publicada en vivo');
-        await refreshCoachData();
-        setCoachTab('students');
-      } catch (err) {
-        console.error(err);
-        showToast('Error al publicar', true);
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<span>Publicar como Rutina Activa</span>';
-      }
-    }
+    function saveCurrentWeekChanges() { return persistDraft(false); }
+    function publishRoutine() { return persistDraft(true); }
 
     // ALUMNO
     async function loadStudentData() {
@@ -1275,7 +1576,7 @@
       try {
         const { data: routines, error } = await sb.from('routines').select('*').eq('student_id', currentUser.id).order('start_date', { ascending: true }).order('created_at', { ascending: true });
         if (error) throw error;
-        studentRoutines = routines || [];
+        studentRoutines = (routines || []).filter((r) => r.is_published !== false);
         if (studentRoutines.length > 0) {
           const activeIdx = studentRoutines.findIndex((r) => r.is_active);
           activeRoutineIndex = activeIdx !== -1 ? activeIdx : studentRoutines.length - 1;
@@ -1291,14 +1592,22 @@
       }
     }
 
+    let weekRequest = 0;
     async function selectStudentRoutine(idx, resetDay = true) {
       if (idx < 0 || idx >= studentRoutines.length) return;
+      const request = ++weekRequest;
+      const routine = studentRoutines[idx];
+      await flushPendingLogs();
+      const { data: logs, error } = await sb.from('workout_logs').select('*').eq('routine_id', routine.id).eq('student_id', currentUser.id).order('logged_at', { ascending: true });
+      if (request !== weekRequest) return;
+      if (error) { showToast('No se pudo cargar la semana', true); if (!studentRoutine) throw error; return; }
+      const map = {};
+      (logs || []).forEach((l) => { map[l.exercise_key] = l; });
+      logsByRoutine[routine.id] = map;
+      studentLogsMap = map;
       activeRoutineIndex = idx;
-      studentRoutine = studentRoutines[idx];
+      studentRoutine = routine;
       if (resetDay) activeStudentDayIndex = 0;
-      studentLogsMap = {};
-      const { data: logs } = await sb.from('workout_logs').select('*').eq('routine_id', studentRoutine.id).eq('student_id', currentUser.id);
-      (logs || []).forEach((l) => { studentLogsMap[l.exercise_key] = l; });
       renderStudentView();
     }
 
@@ -1325,44 +1634,74 @@
     function toggleWarmup(key) { expandedWarmups[key] = !expandedWarmups[key]; renderStudentView(); }
     function isStudentReadOnly() { return !studentRoutine || !studentRoutine.is_active; }
 
-    async function saveExerciseLog(exKey, updates) {
-      if (!studentRoutine || isStudentReadOnly()) return;
-      const existing = studentLogsMap[exKey] || { routine_id: studentRoutine.id, student_id: currentUser.id, exercise_key: exKey, top_set_weight: null, completed_sets: [] };
-      const merged = { ...existing, ...updates, logged_at: new Date().toISOString() };
-      studentLogsMap[exKey] = merged;
-      try {
-        if (existing.id) {
-          const { error } = await sb.from('workout_logs').update({ top_set_weight: merged.top_set_weight, completed_sets: merged.completed_sets, logged_at: merged.logged_at }).eq('id', existing.id);
-          if (error) throw error;
-        } else {
-          const { data, error } = await sb.from('workout_logs').insert({ routine_id: studentRoutine.id, student_id: currentUser.id, exercise_key: exKey, top_set_weight: merged.top_set_weight, completed_sets: merged.completed_sets }).select().single();
-          if (error) throw error;
-          studentLogsMap[exKey] = data;
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('No se pudo guardar el registro', true);
-      }
+    let logsByRoutine = {};
+    const logTimers = {};
+    const logQueues = {};
+
+    function getStudentLog(routineId, exKey) {
+      const map = (logsByRoutine[routineId] ||= {});
+      return (map[exKey] ||= { routine_id: routineId, student_id: currentUser.id, exercise_key: exKey, top_set_weight: null, completed_sets: [] });
     }
 
-    let topSetDebounce;
+    // Una cola por ejercicio: nunca hay dos guardados a la vez ni se pisan entre sí.
+    function queueLogSave(row) {
+      const key = `${row.routine_id}|${row.exercise_key}`;
+      logQueues[key] = (logQueues[key] || Promise.resolve()).then(async () => {
+        const values = { top_set_weight: row.top_set_weight, completed_sets: row.completed_sets, logged_at: new Date().toISOString() };
+        try {
+          if (row.id) {
+            const { error } = await sb.from('workout_logs').update(values).eq('id', row.id);
+            if (error) throw error;
+          } else {
+            const { data, error } = await sb.from('workout_logs').insert({ routine_id: row.routine_id, student_id: row.student_id, exercise_key: row.exercise_key, ...values }).select().single();
+            if (error) throw error;
+            row.id = data.id;
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('No se pudo guardar el registro', true);
+        }
+      });
+      return logQueues[key];
+    }
+
+    function flushPendingLogs() {
+      Object.keys(logTimers).forEach((key) => {
+        clearTimeout(logTimers[key].id);
+        logTimers[key].run();
+      });
+      return Promise.all(Object.values(logQueues));
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingLogs(); });
+    window.addEventListener('pagehide', () => { flushPendingLogs(); });
+
     function onStudentTopSetInput(exKey, val) {
       if (isStudentReadOnly()) return;
-      const numVal = val === '' ? null : Number(val);
-      studentLogsMap[exKey] = { ...(studentLogsMap[exKey] || { exercise_key: exKey, completed_sets: [] }), top_set_weight: numVal };
-      clearTimeout(topSetDebounce);
-      topSetDebounce = setTimeout(() => saveExerciseLog(exKey, { top_set_weight: numVal }), 450);
+      const row = getStudentLog(studentRoutine.id, exKey);
+      row.top_set_weight = val === '' ? null : Number(val);
+      updateBackoffHint(exKey, val);
+      const key = `${row.routine_id}|${exKey}`;
+      clearTimeout(logTimers[key]?.id);
+      const run = () => { delete logTimers[key]; queueLogSave(row); };
+      logTimers[key] = { run, id: setTimeout(run, 450) };
+    }
+
+    function updateBackoffHint(exKey, topWeight) {
+      const el = document.getElementById(`bd_${exKey}`);
+      if (!el) return;
+      const step = currentProfile.rounding_step || 2.5;
+      el.textContent = Number(topWeight) > 0 ? `≈ ${formatKg(roundMult(Number(topWeight) * (1 - Number(el.dataset.pct) / 100), step))}` : '';
     }
 
     async function toggleSeriesCheck(exKey, idx, totalCount) {
       if (isStudentReadOnly()) return;
-      const log = studentLogsMap[exKey] || { completed_sets: [] };
-      const arr = Array.isArray(log.completed_sets) ? [...log.completed_sets] : [];
+      const row = getStudentLog(studentRoutine.id, exKey);
+      const arr = Array.isArray(row.completed_sets) ? [...row.completed_sets] : [];
       while (arr.length < totalCount) arr.push(false);
       arr[idx] = !arr[idx];
-      studentLogsMap[exKey] = { ...log, completed_sets: arr };
+      row.completed_sets = arr;
       renderStudentView();
-      await saveExerciseLog(exKey, { completed_sets: arr });
+      await queueLogSave(row);
     }
 
     function parseMaxSets(setsVal) {
@@ -1378,7 +1717,7 @@
         return;
       }
       const readOnly = isStudentReadOnly();
-      const days = studentRoutine.days_json || [];
+      const days = normalizeDays(studentRoutine.days_json);
       if (activeStudentDayIndex >= days.length) activeStudentDayIndex = 0;
       const day = days[activeStudentDayIndex] || { name: 'Día 1', exercises: [] };
       const rmMap = { squat: currentProfile.squat_1rm || 0, bench: currentProfile.bench_1rm || 0, deadlift: currentProfile.deadlift_1rm || 0 };
@@ -1397,12 +1736,14 @@
       const dayTabs = days.map((d, idx) => `<button onclick="setStudentDay(${idx})" class="px-4 py-2.5 rounded-2xl text-sm font-extrabold whitespace-nowrap ${idx === activeStudentDayIndex ? 'bg-[#10b981] text-[#0b0d10] shadow-lg' : 'bg-[#14181f] text-slate-300 border border-[#252c38]'}">${escapeHtml(d.name)}</button>`).join('');
 
       const cards = (day.exercises || []).map((rawEx, eIdx) => {
-        const ex = normalizeExerciseConfig(rawEx);
-        const exKey = `d${activeStudentDayIndex + 1}-${eIdx}`;
+        const ex = rawEx;
+        const exKey = ex.id;
         const cat = CATEGORY_STYLES[ex.category] || CATEGORY_STYLES.accessory;
         const isDark = ex.category !== 'accessory';
         const log = studentLogsMap[exKey] || { top_set_weight: null, completed_sets: [] };
-        const totalChecks = parseMaxSets(ex.sets);
+        const hasBackoff = ex.scheme === 'top_backdown' && ex.backdownSets > 0;
+        const topSets = parseMaxSets(ex.sets);
+        const totalChecks = topSets + (hasBackoff ? Number(ex.backdownSets) : 0);
         const hasNotes = ex.notes && ex.notes.trim() !== '';
         const isNotesOpen = !!expandedWarmups[exKey];
         const loggedVal = log.top_set_weight !== null && log.top_set_weight !== undefined && log.top_set_weight !== '' ? log.top_set_weight : (ex.weight ?? '');
@@ -1413,7 +1754,18 @@
         const completedArr = Array.isArray(log.completed_sets) ? log.completed_sets : [];
         for (let i = 0; i < totalChecks; i++) {
           const done = !!completedArr[i];
-          checksHtml += `<button ${readOnly ? 'disabled' : `onclick="toggleSeriesCheck('${exKey}', ${i}, ${totalChecks})"`} class="h-11 min-w-[52px] px-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 border disabled:opacity-65 ${done ? 'bg-[#10b981] border-emerald-400 text-[#0b0d10]' : isDark ? 'bg-white/70 border-black/15 text-[#1a1a1a]' : 'bg-[#0b0d10] border-[#252c38] text-slate-200'}"><span>${done ? '✓' : ''}</span><span>S${i + 1}</span></button>`;
+          checksHtml += `<button ${readOnly ? 'disabled' : `onclick="toggleSeriesCheck('${exKey}', ${i}, ${totalChecks})"`} class="h-11 min-w-[52px] px-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 border disabled:opacity-65 ${done ? 'bg-[#10b981] border-emerald-400 text-[#0b0d10]' : isDark ? 'bg-white/70 border-black/15 text-[#1a1a1a]' : 'bg-[#0b0d10] border-[#252c38] text-slate-200'}"><span>${done ? '✓' : ''}</span><span>${i < topSets ? `S${i + 1}` : `B${i - topSets + 1}`}</span></button>`;
+        }
+
+        let backoffHtml = '';
+        if (hasBackoff) {
+          const pct = Number(ex.backdownPct) || 0;
+          const top = ex.mode === 'percent' ? roundMult((rmMap[refKey] || 0) * ((Number(ex.percent) || 0) / 100), rounding) : Number(loggedVal) || 0;
+          const load = top > 0 ? `≈ ${formatKg(roundMult(top * (1 - pct / 100), rounding))}` : '';
+          backoffHtml = `<div class="flex items-center justify-between gap-2 pt-2 border-t border-[#252c38] text-xs font-bold">
+              <span class="text-slate-200">Back off: ${escapeHtml(ex.backdownSets)} × ${escapeHtml(ex.backdownReps || ex.reps)} reps${pct ? ` · −${pct}% del top set` : ''}${ex.backdownRpe ? ` · RPE ${escapeHtml(ex.backdownRpe)}` : ''}</span>
+              <span id="bd_${exKey}" data-pct="${pct}" class="text-[#10b981] text-base font-extrabold whitespace-nowrap">${load}</span>
+            </div>`;
         }
 
         return `
@@ -1435,6 +1787,7 @@
                   ? `<span class="text-lg font-extrabold text-[#10b981]">${weightDisplay}</span>`
                   : `<div class="flex items-center gap-1.5"><input id="ts_${exKey}" type="number" step="0.5" inputmode="decimal" placeholder="kg" ${readOnly ? 'disabled' : ''} value="${escapeHtml(loggedVal)}" oninput="onStudentTopSetInput('${exKey}', this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></div>`}
               </div>
+              ${backoffHtml}
             </div>
             <div class="mt-3 flex flex-wrap gap-2">${checksHtml}</div>
           </div>
@@ -1455,6 +1808,13 @@
         <div id="studentSwipeArea" ontouchstart="handleStudentTouchStart(event)" ontouchend="handleStudentTouchEnd(event)" class="space-y-4">${cards}</div>
       `;
     }
+
+    // Marca el borrador como modificado cuando se edita cualquier campo del constructor.
+    ['input', 'change'].forEach((type) => document.getElementById('coachBuilderTab').addEventListener(type, (e) => {
+      if (['builderStudentSelect', 'coachWeekSelect'].includes(e.target.id) || e.target.hasAttribute('data-nodirty')) return;
+      markDirty();
+    }));
+    window.addEventListener('beforeunload', (e) => { if (draftDirty) { e.preventDefault(); e.returnValue = ''; } });
 
     initAuth();
   </script>
