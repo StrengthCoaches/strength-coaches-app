@@ -1607,7 +1607,7 @@
     function addDay() { builderDraft.days_json.push({ id: newExId(), name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] }); markDirty(); renderBuilderDays(); }
     function removeDay(dIdx) { builderDraft.days_json.splice(dIdx, 1); markDirty(); renderBuilderDays(); }
     function addExercise(dIdx) {
-      builderDraft.days_json[dIdx].exercises.push(normalizeExerciseConfig({ id: newExId(), code: '', name: '', category: 'accessory', sets: 3, reps: '10', mode: 'rpe', scheme: 'straight', rpeTarget: '7' }));
+      builderDraft.days_json[dIdx].exercises.push(normalizeExerciseConfig({ id: newExId(), code: '', name: '', category: 'accessory', sets: 3, reps: '10', mode: 'fixed', scheme: 'straight', rpeTarget: '' }));
       markDirty();
       renderBuilderDays();
     }
