@@ -107,16 +107,44 @@
         </p>
         <p class="text-[11px] text-center text-slate-500">Acceso exclusivo para alumnos y entrenadores autorizados.</p>
 
-        <div id="recovery-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONTRASEÑA PROPIA -->
+        <div id="recovery-modal" class="fixed inset-0 z-[60] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <h3 class="text-lg font-extrabold text-white">Nueva contraseña</h3>
             <p class="text-xs text-slate-400">Ingresá la contraseña que querés usar para entrar a Strength Coaches.</p>
             <input type="password" id="new-password-input" placeholder="Mínimo 6 caracteres" class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#10b981] transition-colors" />
             <p id="recovery-msg" class="text-xs font-medium min-h-[1rem]"></p>
             <button type="button" id="btn-save-new-password" class="w-full py-3.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#0b0d10] font-extrabold text-sm shadow-lg transition-all active:scale-[0.98]">Guardar contraseña</button>
+            <button type="button" onclick="closeRecoveryModal()" class="w-full py-2.5 rounded-xl text-slate-400 text-sm font-semibold">Cancelar</button>
           </div>
         </div>
+
+  <!-- MODAL ALUMNO (alta / contraseña nueva) -->
+  <div id="studentModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 my-auto">
+      <h3 id="studentModalTitle" class="text-lg font-extrabold text-white">Nuevo alumno</h3>
+      <form id="studentForm" onsubmit="submitStudentForm(event)" class="space-y-3">
+        <div id="studentNewFields" class="space-y-3">
+          <input id="newStudentName" type="text" placeholder="Nombre y apellido" autocomplete="off" class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm" />
+          <input id="newStudentEmail" type="email" placeholder="correo@ejemplo.com" autocomplete="off" class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm" />
+        </div>
+        <div>
+          <label for="newStudentPassword" class="block text-xs font-semibold text-slate-400 mb-1.5">Contraseña provisoria</label>
+          <input id="newStudentPassword" type="text" required minlength="8" autocomplete="off" class="w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm font-mono" />
+        </div>
+        <div id="studentFormError" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs"></div>
+        <button id="studentSubmitBtn" type="submit" class="w-full py-3 rounded-2xl bg-[#10b981] text-[#0b0d10] font-extrabold text-sm">Crear alumno</button>
+      </form>
+      <div id="studentResult" class="hidden space-y-2">
+        <p class="text-sm text-emerald-300 font-bold">¡Listo! Copiá este mensaje y mandáselo:</p>
+        <textarea id="studentMessage" rows="6" readonly class="w-full px-3 py-2 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-slate-200 text-xs"></textarea>
+        <button onclick="copyStudentMessage()" class="w-full py-3 rounded-2xl bg-[#10b981] text-[#0b0d10] font-extrabold text-sm">Copiar mensaje</button>
       </div>
+      <button onclick="document.getElementById('studentModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl text-slate-400 text-sm font-semibold">Cerrar</button>
     </div>
   </div>
 
@@ -147,6 +175,7 @@
             <p class="text-xs text-slate-400 mt-0.5">Entrenadora de Fuerza · Preparador Físico Deportes de Combate · Powerlifting</p>
           </div>
         </div>
+        <button id="changePasswordBtn" onclick="openOwnPasswordModal()" class="w-full py-2.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-sm font-semibold">🔑 Cambiar mi contraseña</button>
         <button onclick="toggleAboutModal(false)" class="w-full py-2.5 rounded-xl bg-[#252c38] hover:bg-slate-600 text-white text-sm font-semibold transition-colors">Cerrar</button>
       </div>
     </div>
@@ -273,6 +302,7 @@
             <h2 class="text-xl font-extrabold text-white">Mis Alumnos y Marcas (1RM)</h2>
             <p class="text-sm text-slate-400 mt-0.5">Solo ves los alumnos asignados a tu cuenta de entrenador.</p>
           </div>
+          <button onclick="openStudentModal()" class="px-4 py-2.5 rounded-xl bg-[#10b981] text-[#0b0d10] text-sm font-extrabold">+ Nuevo alumno</button>
           <div id="coachStudentsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </div>
 
@@ -433,7 +463,7 @@
       if (error) {
         if (msg) { msg.className = 'text-xs font-medium text-rose-400 min-h-[1rem]'; msg.textContent = 'Error: ' + error.message; }
       } else {
-        if (msg) { msg.className = 'text-xs font-medium text-emerald-400 min-h-[1rem]'; msg.textContent = '¡Contraseña guardada! Ya podés ingresar.'; }
+        if (msg) { msg.className = 'text-xs font-medium text-emerald-400 min-h-[1rem]'; msg.textContent = '¡Contraseña guardada!'; }
         window.history.replaceState({}, document.title, window.location.pathname);
         setTimeout(() => { closeRecoveryModal(); window.location.reload(); }, 1000);
       }
@@ -974,6 +1004,7 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
+              <button onclick="openStudentModal('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">🔑 Contraseña</button>
               <button onclick="openLogsModal('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">📋 Registros</button>
               <button onclick="editStudentRoutineInBuilder('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-white">${studentRuts.length > 0 ? 'Ver / Editar semanas' : '+ Asignar rutina'}</button>
               ${active ? `<button onclick="confirmArchiveRoutine('${active.id}','${escapeJsSingle(stu.full_name)}','${escapeJsSingle(active.title)}')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300">Archivar</button>` : ''}
@@ -1292,6 +1323,75 @@
         btn.disabled = false;
         btn.innerHTML = '<span>Generar borrador</span>';
       }
+    }
+
+    // ALTA DE ALUMNOS Y CONTRASEÑAS
+    let studentModalId = null;
+
+    function openOwnPasswordModal() {
+      if (!currentUser) return;
+      toggleAboutModal(false);
+      openRecoveryModal();
+    }
+
+    function suggestPassword() {
+      const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+      return Array.from(crypto.getRandomValues(new Uint8Array(10)), (n) => chars[n % chars.length]).join('');
+    }
+
+    function openStudentModal(studentId = null) {
+      studentModalId = studentId;
+      const stu = coachStudents.find((s) => s.id === studentId);
+      document.getElementById('studentForm').reset();
+      document.getElementById('studentModalTitle').textContent = stu ? `Nueva contraseña para ${stu.full_name}` : 'Nuevo alumno';
+      document.getElementById('studentSubmitBtn').textContent = stu ? 'Cambiar contraseña' : 'Crear alumno';
+      document.getElementById('studentNewFields').classList.toggle('hidden', !!stu);
+      document.getElementById('newStudentName').required = !stu;
+      document.getElementById('newStudentEmail').required = !stu;
+      document.getElementById('newStudentPassword').value = suggestPassword();
+      document.getElementById('studentForm').classList.remove('hidden');
+      document.getElementById('studentResult').classList.add('hidden');
+      document.getElementById('studentFormError').classList.add('hidden');
+      document.getElementById('studentModal').classList.remove('hidden');
+    }
+
+    async function submitStudentForm(e) {
+      e.preventDefault();
+      const stu = coachStudents.find((s) => s.id === studentModalId);
+      const nombre = stu?.full_name || document.getElementById('newStudentName').value.trim();
+      const email = stu?.email || document.getElementById('newStudentEmail').value.trim().toLowerCase();
+      const password = document.getElementById('newStudentPassword').value.trim();
+      const btn = document.getElementById('studentSubmitBtn');
+      const errBox = document.getElementById('studentFormError');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      try {
+        const { error } = await sb.functions.invoke('gestionar-alumnos', {
+          body: { accion: stu ? 'password' : 'crear', alumnoId: stu?.id, nombre, email, password },
+        });
+        if (error) {
+          let detail = '';
+          try { detail = (await error.context.json()).error; } catch (_) { /* sin detalle */ }
+          throw new Error(detail || 'No se pudo conectar. ¿Está instalada la función "gestionar-alumnos" en Supabase?');
+        }
+        document.getElementById('studentMessage').value =
+          `Hola ${nombre.split(' ')[0]}! Tu rutina está en ${window.location.origin}\nCorreo: ${email}\nContraseña provisoria: ${password}\nCuando entres, cambiala desde el botón "i" → Cambiar mi contraseña.`;
+        document.getElementById('studentForm').classList.add('hidden');
+        document.getElementById('studentResult').classList.remove('hidden');
+        if (!stu) await refreshCoachData();
+      } catch (err) {
+        console.error(err);
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function copyStudentMessage() {
+      const box = document.getElementById('studentMessage');
+      try { await navigator.clipboard.writeText(box.value); showToast('Mensaje copiado'); }
+      catch (_) { box.select(); showToast('Mantené apretado el texto para copiarlo', true); }
     }
 
     // COPIA DE SEGURIDAD
