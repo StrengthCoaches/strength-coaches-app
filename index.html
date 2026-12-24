@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-  <meta name="apple-mobile-web-app-title" content="SC Coaches" />
+  <meta name="apple-mobile-web-app-title" content="Strength Coaches" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -124,7 +124,7 @@
   <!-- MODAL SOBRE NOSOTROS -->
   <div id="aboutModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
-      <div class="relative h-52 w-full bg-black">
+      <div class="relative h-64 w-full bg-black">
         <img src="LeoyCeli.JPG" alt="Leonardo Rosato y Celina Reymundo" class="w-full h-full object-cover object-top" onerror="this.style.display='none';" />
         <div class="absolute inset-0 bg-gradient-to-t from-[#14181f] via-transparent to-black/30"></div>
         <button onclick="toggleAboutModal(false)" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center text-sm font-bold border border-white/15" aria-label="Cerrar">✕</button>
@@ -146,7 +146,7 @@
           </div>
           <div class="p-3 rounded-2xl bg-[#1a2029] border border-[#252c38]">
             <p class="font-bold text-white">Celina Reymundo</p>
-            <p class="text-xs text-slate-400 mt-0.5">Entrenadora de Fuerza</p>
+            <p class="text-xs text-slate-400 mt-0.5">Entrenadora de Fuerza · Preparador Físico Deportes de Combate · Powerlifting</p>
           </div>
         </div>
         <button onclick="toggleAboutModal(false)" class="w-full py-2.5 rounded-xl bg-[#252c38] hover:bg-slate-600 text-white text-sm font-semibold transition-colors">Cerrar</button>
@@ -718,7 +718,8 @@
       currentUser = user;
       try {
         const { data: profile, error } = await sb.from('profiles').select('*').eq('id', user.id).single();
-        if (error || !profile) throw new Error('Tu usuario aún no tiene un perfil configurado en "profiles".');
+        if (error && error.code !== 'PGRST116') throw new Error(`No se pudo leer tu perfil: ${error.message}`);
+        if (!profile) throw new Error('Tu usuario aún no tiene un perfil configurado en "profiles".');
         currentProfile = profile;
         document.getElementById('headerUserSubtitle').textContent = `${profile.full_name} · ${profile.role === 'coach' ? 'Entrenador' : 'Alumno'}`;
         showScreen('app');
