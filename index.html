@@ -264,6 +264,7 @@
             <button id="tabStudentsBtn" onclick="setCoachTab('students')" class="px-4 py-2.5 rounded-xl text-sm font-bold transition-all">Mis Alumnos</button>
             <button id="tabBuilderBtn" onclick="setCoachTab('builder')" class="px-4 py-2.5 rounded-xl text-sm font-semibold transition-all">Constructor de Rutinas</button>
           </div>
+          <button id="backupBtn" onclick="downloadBackup()" class="ml-auto text-xs font-semibold text-emerald-300 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30">⬇ Descargar copia</button>
           <button onclick="refreshCoachData()" class="text-xs font-semibold text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-[#14181f] border border-[#252c38]">↻ Actualizar datos</button>
         </div>
 
@@ -1290,6 +1291,88 @@
       } finally {
         btn.disabled = false;
         btn.innerHTML = '<span>Generar borrador</span>';
+      }
+    }
+
+    // COPIA DE SEGURIDAD
+    // Supabase entrega hasta 1000 filas por consulta: se pide de a tandas.
+    async function fetchAllRows(makeQuery) {
+      const rows = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await makeQuery().order('id').range(from, from + 999);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < 1000) return rows;
+      }
+    }
+
+    function csvCell(value) {
+      let text = String(value ?? '');
+      // Evita que la planilla ejecute como fórmula algo escrito en una nota.
+      if (/^[=+\-@\t]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    }
+
+    function buildCsv(students, routines, logs) {
+      const num = (v) => String(v ?? '').replace('.', ',');
+      const rows = [['Alumno', 'Semana', 'Inicio', 'Activa', 'Día', 'Orden', 'Ejercicio', 'Series', 'Reps', 'Carga indicada', 'Back off', 'Aproximación', 'Notas', 'Video', 'Peso registrado', 'Series marcadas', 'Nota del día del alumno']];
+      const logMap = new Map();
+      [...logs].sort((a, b) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')))
+        .forEach((l) => logMap.set(`${l.routine_id}|${l.exercise_key}`, l));
+      students.forEach((stu) => {
+        routines.filter((r) => r.student_id === stu.id)
+          .sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || '')))
+          .forEach((r) => normalizeDays(r.days_json).forEach((day) => {
+            const dayNote = logMap.get(`${r.id}|note-${day.id}`)?.note || '';
+            day.exercises.forEach((ex) => {
+              const log = logMap.get(`${r.id}|${ex.id}`);
+              const load = ex.mode === 'percent' ? `${num(ex.percent)}% 1RM`
+                : ex.mode === 'pyramid' ? parsePyramid(ex.reps).map((_, i) => num(ex.pyramidWeights[i]) || '—').join(' / ') + ' kg'
+                : [ex.weight !== '' ? `${num(ex.weight)} kg` : '', ex.rpeTarget !== '' ? `RPE ${ex.rpeTarget}` : ''].filter(Boolean).join(' · ');
+              const backoff = ex.scheme === 'top_backdown' && ex.backdownSets > 0
+                ? `${ex.backdownSets} x ${ex.backdownReps || ex.reps}, -${num(ex.backdownPct)}%${ex.backdownRpe ? `, RPE ${ex.backdownRpe}` : ''}` : '';
+              rows.push([stu.full_name, r.title, r.start_date, r.is_active ? 'Sí' : '', day.name, ex.code, ex.name, ex.sets, ex.reps, load, backoff, ex.warmup, ex.notes, ex.youtube_url,
+                num(log?.top_set_weight), log ? (log.completed_sets || []).filter(Boolean).length : '', dayNote]);
+            });
+          }));
+      });
+      // BOM y punto y coma: así Excel en español respeta acentos y columnas.
+      return '\uFEFF' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
+    }
+
+    function saveFile(name, content, type) {
+      const url = URL.createObjectURL(new Blob([content], { type }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
+    async function downloadBackup() {
+      const btn = document.getElementById('backupBtn');
+      btn.disabled = true;
+      btn.textContent = 'Preparando...';
+      try {
+        const [students, routines, logs] = await Promise.all([
+          fetchAllRows(() => sb.from('profiles').select('*').eq('coach_id', currentUser.id)),
+          fetchAllRows(() => sb.from('routines').select('*').eq('coach_id', currentUser.id)),
+          fetchAllRows(() => sb.from('workout_logs').select('*')),
+        ]);
+        const ids = new Set(routines.map((r) => r.id));
+        const ownLogs = logs.filter((l) => ids.has(l.routine_id));
+        const date = todayISO();
+        saveFile(`StrengthCoaches planillas ${date}.csv`, buildCsv(students, routines, ownLogs), 'text/csv;charset=utf-8');
+        saveFile(`StrengthCoaches copia completa ${date}.json`, JSON.stringify({ fecha: date, alumnos: students, rutinas: routines, registros: ownLogs }, null, 2), 'application/json');
+        showToast(`Copia descargada: ${students.length} alumno(s), ${routines.length} semana(s)`);
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo descargar la copia', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⬇ Descargar copia';
       }
     }
 
