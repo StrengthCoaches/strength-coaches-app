@@ -12,5 +12,5 @@ jobs:
       - name: Consultar la base de datos
         run: |
           curl --fail-with-body --retry 3 --max-time 30 \
-            "https://drznvyfmbfujxmmegpgt.supabase.co/rest/v1/profiles?select=id&limit=1" \
+            "https://drznvyfmbfujxmmegpgt.supabase.co/rest/v1/rpc/despertador" \
             -H "apikey: sb_publishable_DaonEH0sGnF1ZFvsxAlVnw_097rWWZE"
