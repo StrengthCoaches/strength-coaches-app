@@ -1,0 +1,16 @@
+name: Despertador de Supabase
+
+on:
+  schedule:
+    - cron: '17 12 */3 * *'   # cada 3 días, 9:17 de Argentina
+  workflow_dispatch:           # permite probarlo a mano
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la base de datos
+        run: |
+          curl --fail-with-body --retry 3 --max-time 30 \
+            "https://drznvyfmbfujxmmegpgt.supabase.co/rest/v1/profiles?select=id&limit=1" \
+            -H "apikey: sb_publishable_DaonEH0sGnF1ZFvsxAlVnw_097rWWZE"
