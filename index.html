@@ -148,6 +148,41 @@
     </div>
   </div>
 
+  <datalist id="exerciseNames"></datalist>
+
+  <!-- DESCANSO -->
+  <div id="restBar" class="hidden fixed bottom-3 left-3 right-3 z-30 max-w-md mx-auto flex items-center gap-2 rounded-2xl bg-[#14181f] border border-[#10b981] p-3 shadow-2xl">
+    <span class="text-[11px] font-bold uppercase text-slate-400">Descanso</span>
+    <span id="restTime" class="flex-1 text-lg font-extrabold text-[#10b981]">0:00</span>
+    <button onclick="addRest(-30)" class="px-3 py-2 rounded-xl bg-[#1a2029] text-white text-xs font-bold">−30s</button>
+    <button onclick="addRest(30)" class="px-3 py-2 rounded-xl bg-[#1a2029] text-white text-xs font-bold">+30s</button>
+    <button onclick="stopRest()" aria-label="Cerrar descanso" class="px-3 py-2 rounded-xl bg-[#1a2029] text-white text-xs font-bold">✕</button>
+  </div>
+
+  <!-- CALCULADORA DE DISCOS -->
+  <div id="platesModal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-sm w-full p-6 space-y-3">
+      <h3 class="text-lg font-extrabold text-white">¿Qué discos pongo?</h3>
+      <label class="block text-xs font-semibold text-slate-400">Peso total (kg)<input id="plateWeight" type="number" step="0.5" inputmode="decimal" oninput="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm" /></label>
+      <label class="block text-xs font-semibold text-slate-400">Barra<select id="plateBar" onchange="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm"><option value="20">20 kg</option><option value="15">15 kg</option><option value="10">10 kg</option></select></label>
+      <p id="plateResult" class="text-sm font-extrabold text-[#10b981]"></p>
+      <button onclick="document.getElementById('platesModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-[#1a2029] text-white text-sm font-semibold">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- COPIAR RUTINA -->
+  <div id="copyModal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full p-6 space-y-3">
+      <h3 class="text-lg font-extrabold text-white">Copiar esta semana a otro alumno</h3>
+      <label class="block text-xs font-semibold text-slate-400">Alumno<select id="copyTarget" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm"></select></label>
+      <label class="block text-xs font-semibold text-slate-400">Nombre de la semana<input id="copyTitle" type="text" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm" /></label>
+      <label class="flex items-center gap-2 text-xs text-slate-300"><input id="copyClear" type="checkbox" checked /> Dejar vacíos los pesos de accesorios</label>
+      <p class="text-xs text-slate-400">Los % se calculan con sus marcas y los kg de los básicos se ajustan en proporción. Revisá notas y series de aproximación, que se copian tal cual.</p>
+      <button id="copyConfirmBtn" onclick="confirmCopyRoutine()" class="w-full py-3 rounded-2xl bg-[#10b981] text-[#0b0d10] font-extrabold text-sm">Copiar</button>
+      <button onclick="document.getElementById('copyModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl text-slate-400 text-sm font-semibold">Cancelar</button>
+    </div>
+  </div>
+
   <!-- MODAL SOBRE NOSOTROS -->
   <div id="aboutModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl">
@@ -303,6 +338,7 @@
             <p class="text-sm text-slate-400 mt-0.5">Solo ves los alumnos asignados a tu cuenta de entrenador.</p>
           </div>
           <button onclick="openStudentModal()" class="px-4 py-2.5 rounded-xl bg-[#10b981] text-[#0b0d10] text-sm font-extrabold">+ Nuevo alumno</button>
+          <div id="coachSummary"></div>
           <div id="coachStudentsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </div>
 
@@ -314,6 +350,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="toggleAiModal(true)" class="px-4 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-semibold text-sm">✨ Asistente IA</button>
+              <button onclick="openCopyModal()" class="px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold">⧉ Copiar a otro alumno</button>
               <button onclick="duplicateNextWeek()" class="px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 font-semibold text-sm transition-all">↻ Duplicar Semana (+7 días)</button>
               <button onclick="toggleImportJsonModal(true)" class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-[#facc15] font-semibold text-sm transition-all">Importar JSON</button>
               <button onclick="startBlankRoutine()" class="px-4 py-2.5 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#2f3848] text-slate-200 font-semibold text-sm transition-all">+ En blanco</button>
@@ -638,6 +675,20 @@
       } catch (_) { return ''; }
     }
 
+    // Pausas predeterminadas
+    function defaultPause(ex) {
+      if (/pull[\s-]?ups?|chin[\s-]?ups?|dominadas?/i.test(String(ex.name || ''))) return "2' a 3'";
+      return MAIN_LIFTS.includes(ex.category) ? "3' a 6'" : "1' a 2'";
+    }
+    // El cronómetro usa el primer número: "3' a 6'" = 3 minutos, 45" = 45 segundos.
+    function pauseSeconds(text) {
+      const m = String(text ?? '').match(/(\d+(?:[.,]\d+)?)\s*("|”|″|''|seg|s\b|'|’|′|min)?/i);
+      if (!m) return 0;
+      const n = Number(m[1].replace(',', '.'));
+      const unit = (m[2] || '').toLowerCase();
+      const inSeconds = ['"', '”', '″', "''", 'seg', 's'].includes(unit) || (!unit && n > 10);
+      return Math.round(inSeconds ? n : n * 60);
+    }
     function normalizeExerciseConfig(ex = {}) {
       const rawCat = (ex.category || ex.lift || 'accessory').toString().toLowerCase();
       const category = ['squat', 'bench', 'deadlift', 'accessory'].includes(rawCat) ? rawCat : 'accessory';
@@ -670,6 +721,7 @@
         backdownReps: ex.backdownReps ?? '',
         backdownRpe: ex.backdownRpe ?? '',
         notes: ex.notes ?? ex.warmup_notes ?? '',
+        pause: String(ex.pause ?? defaultPause({ name: ex.name, category })),
         youtube_url: ex.youtube_url ?? ex.video_url ?? '',
       };
     }
@@ -777,6 +829,7 @@
     async function handleSignOut() {
       if (!canLeaveDraft()) return;
       await flushPendingLogs();
+      stopRest();
       await sb.auth.signOut();
       showToast('Sesión cerrada');
     }
@@ -823,9 +876,13 @@
         coachRoutines = rutRes.data || [];
 
         // La RLS ya limita los registros a los alumnos de este entrenador.
-        const logRes = await sb.from('workout_logs').select('*').order('logged_at', { ascending: false });
-        if (logRes.error) showToast('No se pudieron cargar los registros', true);
-        else coachLogs = logRes.data || [];
+        try {
+          const rows = await fetchAllRows(() => sb.from('workout_logs').select('*'));
+          coachLogs = rows.sort((a, b) => String(b.logged_at || '').localeCompare(String(a.logged_at || '')));
+        } catch (logError) {
+          console.error(logError);
+          showToast('No se pudieron cargar los registros', true);
+        }
 
         if (!builderDraft.student_id && coachStudents.length > 0) {
           const sid = coachStudents[0].id;
@@ -1003,6 +1060,7 @@
     }
 
     function renderCoachStudents() {
+      renderSummary();
       const container = document.getElementById('coachStudentsList');
       if (coachStudents.length === 0) {
         container.innerHTML = `<div class="col-span-full bg-[#14181f] border border-[#252c38] rounded-3xl p-8 text-center space-y-2"><p class="text-base font-bold text-white">Todavía no tenés alumnos asignados</p></div>`;
@@ -1453,7 +1511,7 @@
 
     function buildCsv(students, routines, logs) {
       const num = (v) => String(v ?? '').replace('.', ',');
-      const rows = [['Alumno', 'Semana', 'Inicio', 'Activa', 'Día', 'Orden', 'Ejercicio', 'Series', 'Reps', 'Carga indicada', 'Back off', 'Aproximación', 'Notas', 'Video', 'Peso registrado', 'Series marcadas', 'Nota del día del alumno']];
+      const rows = [['Alumno', 'Semana', 'Inicio', 'Activa', 'Día', 'Orden', 'Ejercicio', 'Series', 'Reps', 'Carga indicada', 'Back off', 'Aproximación', 'Notas', 'Video', 'Peso registrado', 'Series marcadas', 'Nota del día del alumno', 'RPE real', 'No pude', 'Sensación del día (1-10)', 'Pausa']];
       const logMap = new Map();
       [...logs].sort((a, b) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')))
         .forEach((l) => logMap.set(`${l.routine_id}|${l.exercise_key}`, l));
@@ -1470,7 +1528,7 @@
               const backoff = ex.scheme === 'top_backdown' && ex.backdownSets > 0
                 ? `${ex.backdownSets} x ${ex.backdownReps || ex.reps}, -${num(ex.backdownPct)}%${ex.backdownRpe ? `, RPE ${ex.backdownRpe}` : ''}` : '';
               rows.push([stu.full_name, r.title, r.start_date, r.is_active ? 'Sí' : '', day.name, ex.code, ex.name, ex.sets, ex.reps, load, backoff, ex.warmup, ex.notes, ex.youtube_url,
-                Array.isArray(log?.set_weights) ? log.set_weights.map((w) => num(w) || '—').join(' / ') : num(log?.top_set_weight), log ? (log.completed_sets || []).filter(Boolean).length : '', dayNote]);
+                Array.isArray(log?.set_weights) ? log.set_weights.map((w) => num(w) || '—').join(' / ') : num(log?.top_set_weight), log ? (log.completed_sets || []).filter(Boolean).length : '', dayNote, num(log?.actual_rpe), log?.skip_reason, logMap.get(`${r.id}|done-${day.id}`)?.feeling, ex.pause]);
             });
           }));
       });
@@ -1523,6 +1581,8 @@
       const parts = [];
       if (Array.isArray(log.set_weights)) parts.push(`${log.set_weights.map((w) => w ?? '—').join(' / ')} kg`);
       else if (log.top_set_weight !== null && log.top_set_weight !== undefined) parts.push(`${log.top_set_weight} kg`);
+      if (log.actual_rpe) parts.push(`RPE real ${log.actual_rpe}`);
+      if (log.skip_reason) parts.push(`⚠ No pude: ${log.skip_reason}`);
       const done = (log.completed_sets || []).filter(Boolean).length;
       parts.push(`${done} serie(s) marcada(s)`);
       return parts.join(' · ');
@@ -1545,7 +1605,7 @@
         ? '<p class="text-sm text-slate-400">Este alumno todavía no tiene semanas.</p>'
         : normalizeDays(routine.days_json).map((day) => `
           <div class="rounded-2xl border border-[#252c38] p-3">
-            <p class="text-sm font-extrabold text-white mb-1">${escapeHtml(day.name)}</p>
+            <p class="text-sm font-extrabold text-white mb-1">${escapeHtml(day.name)}${getCoachLog(routine.id, `done-${day.id}`)?.feeling ? ` · ✅ terminado (${escapeHtml(getCoachLog(routine.id, `done-${day.id}`).feeling)}/10)` : ''}</p>
             ${getCoachLog(routine.id, `note-${day.id}`)?.note ? `<p class="mb-2 p-2 rounded-lg bg-amber-500/10 text-amber-200 text-xs whitespace-pre-line">💬 ${escapeHtml(getCoachLog(routine.id, `note-${day.id}`).note)}</p>` : ''}
             ${day.exercises.map((ex) => {
               const log = getCoachLog(routine.id, ex.id);
@@ -1656,6 +1716,8 @@
       const ex = builderDraft?.days_json?.[dIdx]?.exercises?.[eIdx];
       if (!ex) return;
 
+      // Si la pausa sigue siendo la predeterminada, acompaña al nombre y la categoría.
+      const autoPause = ex.pause === defaultPause(ex);
       ex[field] = field === 'percent' ? (val === '' ? '' : Number(val)) : val;
       if (field === 'backdownSets' || field === 'backdownPct') ex[field] = Math.max(0, Number(val) || 0);
       if (field === 'category' && MAIN_LIFTS.includes(val)) ex.refLift = val;
@@ -1664,6 +1726,11 @@
         if (parsePyramid(ex.reps).length < 2) ex.reps = '15, 12, 10, 8';
         ex.sets = parsePyramid(ex.reps).length;
         ex.scheme = 'straight';
+      }
+      if (autoPause && (field === 'name' || field === 'category')) {
+        ex.pause = defaultPause(ex);
+        const pauseInput = document.getElementById(`pause-${dIdx}-${eIdx}`);
+        if (pauseInput) pauseInput.value = ex.pause;
       }
       if (field === 'reps' && ex.mode === 'pyramid') refreshPyramid(dIdx, eIdx, true);
       if (field === 'name') {
@@ -1696,6 +1763,7 @@
     function renderBuilderDays() {
       const container = document.getElementById('builderDaysContainer');
       const { rmMap, roundingStep } = getEffectiveRmContext();
+      document.getElementById('exerciseNames').innerHTML = [...exerciseLibrary().values()].map((e) => `<option value="${escapeHtml(e.name)}"></option>`).join('');
       container.innerHTML = (builderDraft.days_json || []).map((day, dIdx) => {
         const exercisesHtml = (day.exercises || []).map((rawEx, eIdx) => {
           const ex = normalizeExerciseConfig(rawEx);
@@ -1742,9 +1810,13 @@
             ${log ? `<p class="mt-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0b0d10] text-[#10b981]">📋 Registrado por el alumno: ${escapeHtml(describeLog(log))}</p>` : ''}`;
           return `
             <div class="rounded-2xl p-4 border ${isDark ? 'border-black/15' : 'border-[#252c38]'}" style="background:${cat.bg}; color:${cat.text};">
+              <div class="flex justify-end gap-1 mb-1">
+                <button type="button" aria-label="Subir ejercicio" onclick="moveExercise(${dIdx},${eIdx},-1)" ${eIdx === 0 ? 'disabled' : ''} class="px-3 py-1 rounded-lg text-xs font-bold disabled:opacity-30 ${inputCls}">▲</button>
+                <button type="button" aria-label="Bajar ejercicio" onclick="moveExercise(${dIdx},${eIdx},1)" ${eIdx === day.exercises.length - 1 ? 'disabled' : ''} class="px-3 py-1 rounded-lg text-xs font-bold disabled:opacity-30 ${inputCls}">▼</button>
+              </div>
               <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
                 <div class="md:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Orden</label><input type="text" value="${escapeHtml(ex.code)}" oninput="updateExercise(${dIdx},${eIdx},'code',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>
-                <div class="md:col-span-4"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Ejercicio</label><input type="text" value="${escapeHtml(ex.name)}" oninput="updateExercise(${dIdx},${eIdx},'name',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
+                <div class="md:col-span-4"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Ejercicio</label><input type="text" list="exerciseNames" value="${escapeHtml(ex.name)}" oninput="updateExercise(${dIdx},${eIdx},'name',this.value); applyKnownExercise(${dIdx},${eIdx},event)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
                 <div class="md:col-span-3"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Categoría</label>
                   <select onchange="updateExercise(${dIdx},${eIdx},'category',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}">
                     <option value="squat" ${ex.category === 'squat' ? 'selected' : ''}>Sentadilla</option>
@@ -1757,6 +1829,7 @@
                 <div class="md:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Reps</label><input id="reps-${dIdx}-${eIdx}" type="text" value="${escapeHtml(ex.reps)}" oninput="updateExercise(${dIdx},${eIdx},'reps',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
                 <div class="md:col-span-1 flex justify-end"><button onclick="removeExercise(${dIdx},${eIdx})" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-200">✕</button></div>
               </div>
+              <div class="mt-2.5 max-w-[14rem]"><label for="pause-${dIdx}-${eIdx}" class="block text-[10px] font-bold uppercase opacity-75 mb-1">Pausa entre series</label><input id="pause-${dIdx}-${eIdx}" type="text" value="${escapeHtml(ex.pause)}" oninput="updateExercise(${dIdx},${eIdx},'pause',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}" /></div>
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 mt-3 pt-3 border-t ${isDark ? 'border-black/10' : 'border-[#252c38]'} items-end">
                 <div class="lg:col-span-3"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Modo</label>
                   <select onchange="updateExercise(${dIdx},${eIdx},'mode',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-semibold ${inputCls}">
@@ -1880,12 +1953,22 @@
       const request = ++weekRequest;
       const routine = studentRoutines[idx];
       await flushPendingLogs();
-      const { data: logs, error } = await sb.from('workout_logs').select('*').eq('routine_id', routine.id).eq('student_id', currentUser.id).order('logged_at', { ascending: true });
+      let logs;
+      try {
+        // Todos los registros del alumno: hacen falta para "La vez pasada".
+        logs = await fetchAllRows(() => sb.from('workout_logs').select('*').eq('student_id', currentUser.id));
+      } catch (error) {
+        console.error(error);
+        showToast('No se pudo cargar la semana', true);
+        if (!studentRoutine) throw error;
+        return;
+      }
       if (request !== weekRequest) return;
-      if (error) { showToast('No se pudo cargar la semana', true); if (!studentRoutine) throw error; return; }
-      const map = {};
-      (logs || []).forEach((l) => { map[l.exercise_key] = l; });
-      logsByRoutine[routine.id] = map;
+      logs.sort((a, b) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')));
+      const byRoutine = {};
+      logs.forEach((l) => { (byRoutine[l.routine_id] ||= {})[l.exercise_key] = l; });
+      Object.assign(logsByRoutine, byRoutine);
+      const map = (logsByRoutine[routine.id] = byRoutine[routine.id] || {});
       studentLogsMap = map;
       activeRoutineIndex = idx;
       studentRoutine = routine;
@@ -1936,6 +2019,7 @@
         const values = { top_set_weight: row.top_set_weight, completed_sets: row.completed_sets, logged_at: new Date().toISOString() };
         if (row.note !== undefined) values.note = row.note;
         if (Array.isArray(row.set_weights)) values.set_weights = row.set_weights;
+        ['actual_rpe', 'skip_reason', 'feeling'].forEach((k) => { if (row[k] !== undefined) values[k] = row[k]; });
         try {
           if (row.id) {
             const { error } = await sb.from('workout_logs').update(values).eq('id', row.id);
@@ -2015,7 +2099,239 @@
       arr[idx] = !arr[idx];
       row.completed_sets = arr;
       renderStudentView();
+      if (arr[idx]) {
+        const ex = normalizeDays(studentRoutine.days_json).flatMap((d) => d.exercises).find((e) => e.id === exKey);
+        const seconds = pauseSeconds(ex?.pause);
+        if (seconds) startRest(seconds);
+      }
       await queueLogSave(row);
+    }
+
+    // LA VEZ PASADA, RPE REAL, NO PUDE, FIN DEL DÍA
+    const RPE_OPTIONS = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+    const SKIP_REASONS = ['Dolor', 'Sin equipo', 'Sin tiempo', 'Otro'];
+    const skipOpen = {};
+    let finishingDay = null;
+    const sameName = (name) => String(name || '').trim().toLowerCase();
+
+    function lastTimeText(ex) {
+      const name = sameName(ex.name);
+      if (!name) return '';
+      for (let i = activeRoutineIndex - 1; i >= 0; i--) {
+        const routine = studentRoutines[i];
+        const logs = logsByRoutine[routine.id] || {};
+        const matches = normalizeDays(routine.days_json).flatMap((d) => d.exercises).filter((e) => sameName(e.name) === name);
+        matches.sort((a, b) => Number(b.code === ex.code) - Number(a.code === ex.code));
+        for (const match of matches) {
+          const log = logs[match.id];
+          if (!log) continue;
+          const kg = Array.isArray(log.set_weights) && log.set_weights.some((w) => w !== null)
+            ? `${log.set_weights.map((w) => w ?? '—').join(' / ')} kg`
+            : log.top_set_weight !== null && log.top_set_weight !== undefined ? `${log.top_set_weight} kg` : '';
+          const text = [kg, log.actual_rpe ? `RPE ${log.actual_rpe}` : ''].filter(Boolean).join(' · ');
+          if (text) return text;
+        }
+      }
+      return '';
+    }
+
+    function changeLog(key, changes) {
+      if (isStudentReadOnly()) return null;
+      const row = getStudentLog(studentRoutine.id, key);
+      Object.assign(row, changes);
+      const saved = queueLogSave(row);
+      renderStudentView();
+      return saved;
+    }
+    function setActualRpe(exKey, val) { return changeLog(exKey, { actual_rpe: val === '' ? null : Number(val) }); }
+    function toggleSkip(exKey) { skipOpen[exKey] = !skipOpen[exKey]; renderStudentView(); }
+    function setSkip(exKey, reason) { skipOpen[exKey] = false; return changeLog(exKey, { skip_reason: reason }); }
+    function askDayFeeling(doneKey) { finishingDay = doneKey; renderStudentView(); }
+    function setDayFeeling(doneKey, feeling) {
+      finishingDay = feeling === null ? doneKey : null;
+      return changeLog(doneKey, { feeling });
+    }
+
+    // DESCANSO
+    let restEnd = 0;
+    let restInterval = null;
+    function startRest(seconds) {
+      restEnd = Date.now() + seconds * 1000;
+      document.getElementById('restBar').classList.remove('hidden');
+      clearInterval(restInterval);
+      restInterval = setInterval(tickRest, 250);
+      tickRest();
+    }
+    function tickRest() {
+      const left = Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
+      document.getElementById('restTime').textContent = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '¡A la barra!';
+      if (!left) {
+        clearInterval(restInterval);
+        if (navigator.vibrate) navigator.vibrate([300, 120, 300]);
+      }
+    }
+    function addRest(seconds) {
+      startRest(Math.max(0, Math.ceil((Math.max(restEnd, Date.now()) - Date.now()) / 1000) + seconds));
+    }
+    function stopRest() {
+      clearInterval(restInterval);
+      document.getElementById('restBar').classList.add('hidden');
+    }
+
+    // CALCULADORA DE DISCOS
+    const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+    function openPlates(exKey) {
+      const ex = studentRoutine.days_json.flatMap((d) => d.exercises || []).find((e) => e.id === exKey);
+      if (!ex) return;
+      const step = currentProfile.rounding_step || 2.5;
+      let weight = Number(studentLogsMap[exKey]?.top_set_weight) || Number(ex.weight) || '';
+      if (ex.mode === 'percent') weight = roundMult((getStudentRmMap(currentProfile)[inferRefLift(ex)] || 0) * ((Number(ex.percent) || 0) / 100), step) || '';
+      document.getElementById('plateWeight').value = weight;
+      document.getElementById('platesModal').classList.remove('hidden');
+      renderPlates();
+    }
+    function renderPlates() {
+      const total = Number(document.getElementById('plateWeight').value);
+      const bar = Number(document.getElementById('plateBar').value);
+      const out = document.getElementById('plateResult');
+      if (!(total > 0)) { out.textContent = 'Escribí el peso total.'; return; }
+      if (total < bar) { out.textContent = `Es menos que la barra sola (${bar} kg).`; return; }
+      let side = (total - bar) / 2;
+      const used = [];
+      PLATES.forEach((plate) => {
+        const n = Math.floor((side + 0.001) / plate);
+        if (n) { used.push(`${n} × ${String(plate).replace('.', ',')} kg`); side -= n * plate; }
+      });
+      out.textContent = (used.length ? `De cada lado: ${used.join(' + ')}` : 'Solo la barra.') + (side > 0.01 ? ` (faltan ${Number((side * 2).toFixed(2))} kg que no se pueden armar)` : '');
+    }
+
+    // RESUMEN DE LA SEMANA (entrenador)
+    function hasContent(log) {
+      return (log.top_set_weight !== null && log.top_set_weight !== undefined) || (log.completed_sets || []).some(Boolean)
+        || !!log.note || !!log.feeling || !!log.actual_rpe || !!log.skip_reason;
+    }
+    function summaryFor(student, since) {
+      const routines = getRoutinesForStudent(student.id);
+      const byId = new Map(routines.map((r) => [r.id, r]));
+      const recent = coachLogs.filter((l) => byId.has(l.routine_id) && hasContent(l) && new Date(l.logged_at) >= since)
+        .sort((a, b) => String(b.logged_at).localeCompare(String(a.logged_at)));
+      const active = routines.find((r) => r.is_active);
+      const current = recent.length ? byId.get(recent[0].routine_id) : null;
+      const lookup = (l) => {
+        for (const day of normalizeDays(byId.get(l.routine_id).days_json)) {
+          if (l.exercise_key === `note-${day.id}`) return day.name;
+          const ex = day.exercises.find((e) => e.id === l.exercise_key);
+          if (ex) return ex.name;
+        }
+        return '';
+      };
+      const feelings = recent.filter((l) => l.feeling).map((l) => Number(l.feeling));
+      return {
+        student, active,
+        behind: current && active && String(current.start_date) < String(active.start_date) ? current : null,
+        trained: new Set(recent.map((l) => new Date(l.logged_at).toDateString())).size,
+        finished: recent.filter((l) => l.feeling).length,
+        feeling: feelings.length ? (feelings.reduce((a, b) => a + b, 0) / feelings.length).toFixed(1).replace('.', ',') : '',
+        skips: recent.filter((l) => l.skip_reason).map((l) => ({ reason: l.skip_reason, name: lookup(l) })),
+        notes: recent.filter((l) => l.note).map((l) => ({ text: l.note, name: lookup(l) })),
+      };
+    }
+    function renderSummary() {
+      const box = document.getElementById('coachSummary');
+      if (!coachStudents.length) { box.innerHTML = ''; return; }
+      const since = new Date(Date.now() - 7 * 86400000);
+      const rank = (x) => (x.skips.some((k) => k.reason === 'Dolor') ? 0 : !x.trained ? 1 : x.behind ? 2 : 3);
+      const rows = coachStudents.map((stu) => summaryFor(stu, since)).sort((a, b) => rank(a) - rank(b));
+      box.innerHTML = `<details open class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4">
+        <summary class="cursor-pointer text-base font-extrabold text-white">Resumen de los últimos 7 días</summary>
+        <div class="mt-2">${rows.map((x) => `<div class="py-2.5 border-t border-[#252c38] text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-bold text-white">${escapeHtml(x.student.full_name)}</p>
+            <button onclick="openLogsModal('${x.student.id}')" class="px-2.5 py-1 rounded-lg bg-[#1a2029] text-slate-200 font-semibold">Ver registros</button>
+          </div>
+          <p class="${x.trained ? 'text-[#10b981]' : 'text-amber-300'} font-semibold">${x.trained ? `Entrenó ${x.trained} día(s)${x.finished ? ` · ${x.finished} marcado(s) como terminado` : ''}${x.feeling ? ` · se sintió ${x.feeling}/10` : ''}` : x.active ? 'Sin actividad' : 'Sin rutina activa'}</p>
+          ${x.behind ? `<p class="text-amber-300">⏳ Atrasado: está haciendo "${escapeHtml(x.behind.title)}"</p>` : ''}
+          ${x.skips.map((k) => `<p class="${k.reason === 'Dolor' ? 'text-rose-300 font-bold' : 'text-slate-300'}">⚠ No hizo ${escapeHtml(k.name)}: ${escapeHtml(k.reason)}</p>`).join('')}
+          ${x.notes.map((n) => `<p class="text-amber-100 whitespace-pre-line">💬 ${escapeHtml(n.name)}: ${escapeHtml(n.text)}</p>`).join('')}
+        </div>`).join('')}</div>
+      </details>`;
+    }
+
+    // COPIAR RUTINA A OTRO ALUMNO
+    function openCopyModal() {
+      const others = coachStudents.filter((s) => String(s.id) !== String(builderDraft.student_id));
+      if (!others.length) { showToast('No tenés otro alumno para copiarle la rutina', true); return; }
+      document.getElementById('copyTarget').innerHTML = others.map((s) => `<option value="${s.id}">${escapeHtml(s.full_name)}</option>`).join('');
+      document.getElementById('copyTitle').value = builderDraft.title || '';
+      document.getElementById('copyModal').classList.remove('hidden');
+    }
+    function confirmCopyRoutine() {
+      const target = coachStudents.find((s) => String(s.id) === document.getElementById('copyTarget').value);
+      if (!target || !canLeaveDraft()) return;
+      const { rmMap } = getEffectiveRmContext();
+      const targetRm = getStudentRmMap(target);
+      const step = Number(target.rounding_step) || 2.5;
+      const clearAccessories = document.getElementById('copyClear').checked;
+      const title = document.getElementById('copyTitle').value.trim() || 'Nueva Rutina';
+      const days = freshDays(builderDraft.days_json);
+      days.forEach((day) => day.exercises.forEach((ex) => {
+        if (MAIN_LIFTS.includes(ex.category)) {
+          const ref = inferRefLift(ex);
+          const ratio = rmMap[ref] > 0 && targetRm[ref] > 0 ? targetRm[ref] / rmMap[ref] : 0;
+          const scale = (w) => {
+            const n = Number(String(w ?? '').replace(',', '.'));
+            return n > 0 && ratio ? String(roundMult(n * ratio, step)) : '';
+          };
+          ex.weight = scale(ex.weight);
+          ex.pyramidWeights = ex.pyramidWeights.map(scale);
+        } else if (clearAccessories) {
+          ex.weight = '';
+          ex.pyramidWeights = [];
+        }
+      }));
+      resetDraftState();
+      selectedCoachRoutineId = null;
+      builderDraft = { ...createBlankDraft(target.id), title, days_json: days };
+      markDirty();
+      document.getElementById('copyModal').classList.add('hidden');
+      renderBuilder();
+      showToast(`Copiada para ${target.full_name}. Revisala y guardá.`);
+    }
+
+    // EJERCICIOS GUARDADOS Y ORDEN
+    function exerciseLibrary(skip = null) {
+      const library = new Map();
+      [...coachRoutines, builderDraft].forEach((r) => (r.days_json || []).forEach((d) => (d.exercises || []).forEach((e) => {
+        const key = sameName(e.name);
+        if (!key || e === skip) return;
+        library.set(key, { ...e, youtube_url: e.youtube_url || library.get(key)?.youtube_url || '' });
+      })));
+      return library;
+    }
+    // Solo al elegir de la lista (no mientras se escribe a mano).
+    function applyKnownExercise(dIdx, eIdx, event) {
+      if (event.inputType && event.inputType !== 'insertReplacementText') return;
+      const ex = builderDraft.days_json[dIdx].exercises[eIdx];
+      const known = exerciseLibrary(ex).get(sameName(event.target.value));
+      if (!known) return;
+      const found = normalizeExerciseConfig(known);
+      const autoPause = ex.pause === defaultPause(ex);
+      ex.category = found.category;
+      ex.refLift = found.refLift;
+      ex.liftType = found.liftType;
+      if (!ex.youtube_url) ex.youtube_url = found.youtube_url;
+      if (autoPause) ex.pause = found.pause;
+      if (MAIN_LIFTS.includes(ex.category) && ex.mode === 'fixed') ex.mode = found.mode;
+      markDirty();
+      renderBuilderDays();
+    }
+    function moveExercise(dIdx, eIdx, delta) {
+      const list = builderDraft.days_json[dIdx].exercises;
+      const to = eIdx + delta;
+      if (to < 0 || to >= list.length) return;
+      [list[eIdx], list[to]] = [list[to], list[eIdx]];
+      markDirty();
+      renderBuilderDays();
     }
 
     function parseMaxSets(setsVal) {
@@ -2047,7 +2363,7 @@
           </div>`
         : '';
 
-      const dayTabs = days.map((d, idx) => `<button onclick="setStudentDay(${idx})" class="px-4 py-2.5 rounded-2xl text-sm font-extrabold whitespace-nowrap ${idx === activeStudentDayIndex ? 'bg-[#10b981] text-[#0b0d10] shadow-lg' : 'bg-[#14181f] text-slate-300 border border-[#252c38]'}">${escapeHtml(d.name)}</button>`).join('');
+      const dayTabs = days.map((d, idx) => `<button onclick="setStudentDay(${idx})" class="px-4 py-2.5 rounded-2xl text-sm font-extrabold whitespace-nowrap ${idx === activeStudentDayIndex ? 'bg-[#10b981] text-[#0b0d10] shadow-lg' : 'bg-[#14181f] text-slate-300 border border-[#252c38]'}">${logsByRoutine[studentRoutine.id]?.[`done-${d.id}`]?.feeling ? '✓ ' : ''}${escapeHtml(d.name)}</button>`).join('');
 
       const cards = (day.exercises || []).map((rawEx, eIdx) => {
         const ex = rawEx;
@@ -2065,6 +2381,23 @@
         const loggedVal = log.top_set_weight !== null && log.top_set_weight !== undefined && log.top_set_weight !== '' ? log.top_set_weight : (isPyramid ? '' : ex.weight ?? '');
         const refKey = inferRefLift(ex);
         const weightDisplay = ex.mode === 'percent' ? formatKg(roundMult((rmMap[refKey] || 0) * ((Number(ex.percent) || 0) / 100), rounding)) : null;
+
+        const previous = lastTimeText(ex);
+        const lastHtml = previous ? `<p class="text-[11px] font-bold text-sky-300">La vez pasada: ${escapeHtml(previous)}</p>` : '';
+        const rpeHtml = MAIN_LIFTS.includes(ex.category) && (!readOnly || log.actual_rpe)
+          ? `<label class="flex items-center justify-between gap-2 pt-2 border-t border-[#252c38] text-[11px] font-bold uppercase tracking-wider text-slate-400">RPE que sentiste
+              <select data-rpe="${exKey}" ${readOnly ? 'disabled' : ''} onchange="setActualRpe('${exKey}', this.value)" class="px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-sm font-extrabold"><option value="">—</option>${RPE_OPTIONS.map((v) => `<option value="${v}" ${Number(log.actual_rpe) === v ? 'selected' : ''}>${String(v).replace('.', ',')}</option>`).join('')}</select></label>`
+          : '';
+        const platesHtml = MAIN_LIFTS.includes(ex.category)
+          ? `<button onclick="openPlates('${exKey}')" class="mt-2 mr-2 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-black/15 text-[#1a1a1a]">🏋 Discos</button>`
+          : '';
+        const soft = isDark ? 'text-[#1a1a1a]' : 'text-slate-300';
+        const skipHtml = log.skip_reason
+          ? `<p class="mt-2 text-xs font-extrabold ${soft}">⚠ No lo hice: ${escapeHtml(log.skip_reason)}${readOnly ? '' : ` · <button onclick="setSkip('${exKey}', null)" class="underline">Deshacer</button>`}</p>`
+          : readOnly ? ''
+          : skipOpen[exKey]
+            ? `<div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold ${soft}">¿Por qué? ${SKIP_REASONS.map((r) => `<button onclick="setSkip('${exKey}', '${r}')" class="px-3 py-1.5 rounded-xl bg-[#0b0d10] text-white">${r}</button>`).join('')}<button onclick="toggleSkip('${exKey}')" class="underline">Cancelar</button></div>`
+            : `<button onclick="toggleSkip('${exKey}')" class="mt-2 text-[11px] font-semibold underline opacity-70 ${soft}">No pude hacerlo</button>`;
 
         let checksHtml = '';
         const completedArr = Array.isArray(log.completed_sets) ? log.completed_sets : [];
@@ -2103,6 +2436,7 @@
             </div>
             <h3 class="text-lg font-extrabold leading-tight mt-1.5">${escapeHtml(ex.name)}</h3>
             ${videoUrl ? `<a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 mr-2 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#0b0d10] text-white border border-[#252c38]">▶ Ver video</a>` : ''}
+            ${platesHtml}
             ${warmupView}
             ${hasNotes ? `<button onclick="toggleWarmup('${exKey}')" class="mt-2 px-3 py-1.5 rounded-xl text-[11px] font-bold ${isDark ? 'bg-black/15 text-[#1a1a1a]' : 'bg-[#0b0d10] text-slate-200 border border-[#252c38]'}">${isNotesOpen ? '▼' : '▶'} Ver notas</button>${isNotesOpen ? `<div class="mt-2 p-3 rounded-2xl text-xs whitespace-pre-line ${isDark ? 'bg-white/65 text-[#1a1a1a]' : 'bg-[#0b0d10] text-slate-200'}">${escapeHtml(ex.notes)}</div>` : ''}` : ''}
             <div class="mt-3 p-3.5 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white space-y-2.5">
@@ -2110,6 +2444,8 @@
                 <div class="text-xs font-bold text-slate-200">${escapeHtml(ex.sets)} series × ${escapeHtml(ex.reps)} reps</div>
                 ${ex.mode === 'rpe' && ex.rpeTarget && ex.rpeTarget !== '-' ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#1a2029] text-[#facc15]">RPE ${escapeHtml(ex.rpeTarget)}</span>` : ''}
               </div>
+              ${ex.pause ? `<p class="text-xs font-bold text-slate-300">⏱ Pausa: ${escapeHtml(ex.pause)}</p>` : ''}
+              ${lastHtml}
               ${pyramidHtml}
               ${isPyramid ? '' : `
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
@@ -2119,8 +2455,10 @@
                   : `<div class="flex items-center gap-1.5"><input id="ts_${exKey}" type="number" step="0.5" inputmode="decimal" placeholder="kg" ${readOnly ? 'disabled' : ''} value="${escapeHtml(loggedVal)}" oninput="onStudentTopSetInput('${exKey}', this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></div>`}
               </div>`}
               ${backoffHtml}
+              ${rpeHtml}
             </div>
             <div class="mt-3 flex flex-wrap gap-2">${checksHtml}</div>
+            ${skipHtml}
           </div>
         `;
       }).join('');
@@ -2135,6 +2473,17 @@
           </div>`
         : '';
 
+      const doneKey = `done-${day.id}`;
+      const feeling = studentLogsMap[doneKey]?.feeling;
+      const doneHtml = !days.length || (readOnly && !feeling) ? '' : feeling
+        ? `<div class="bg-emerald-500/15 border border-emerald-500/30 rounded-3xl p-4 text-center text-emerald-300 text-sm font-extrabold">✅ Día terminado · te sentiste ${escapeHtml(feeling)}/10${readOnly ? '' : ` · <button onclick="setDayFeeling('${doneKey}', null)" class="underline">Cambiar</button>`}</div>`
+        : finishingDay === doneKey
+          ? `<div class="bg-[#14181f] border border-emerald-500/30 rounded-3xl p-4 space-y-3">
+              <p class="text-sm font-extrabold text-white">¿Cómo te sentiste hoy? <span class="text-xs font-medium text-slate-400">1 muy mal · 10 excelente</span></p>
+              <div class="grid grid-cols-5 gap-2">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button data-feeling="${n}" onclick="setDayFeeling('${doneKey}', ${n})" class="py-3 rounded-xl bg-[#1a2029] text-white font-extrabold">${n}</button>`).join('')}</div>
+            </div>`
+          : `<button id="finishDayBtn" onclick="askDayFeeling('${doneKey}')" class="w-full py-4 rounded-2xl bg-[#10b981] text-[#0b0d10] font-extrabold">✅ Terminé el día</button>`;
+
       const dateLabel = studentRoutine.end_date ? `${escapeHtml(studentRoutine.start_date)} → ${escapeHtml(studentRoutine.end_date)}` : `${escapeHtml(studentRoutine.start_date)} → En curso`;
       container.innerHTML = `
         ${weekNavHtml}
@@ -2148,6 +2497,7 @@
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">${dayTabs}</div>
         <div id="studentSwipeArea" ontouchstart="handleStudentTouchStart(event)" ontouchend="handleStudentTouchEnd(event)" class="space-y-4">${cards}</div>
         ${dayNoteHtml}
+        ${doneHtml}
       `;
     }
 
