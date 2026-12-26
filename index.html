@@ -2242,7 +2242,8 @@
       const since = new Date(Date.now() - 7 * 86400000);
       const rank = (x) => (x.skips.some((k) => k.reason === 'Dolor') ? 0 : !x.trained ? 1 : x.behind ? 2 : 3);
       const rows = coachStudents.map((stu) => summaryFor(stu, since)).sort((a, b) => rank(a) - rank(b));
-      box.innerHTML = `<details open class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4">
+      const wasOpen = !!box.querySelector('details')?.open;
+      box.innerHTML = `<details ${wasOpen ? 'open' : ''} class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4">
         <summary class="cursor-pointer text-base font-extrabold text-white">Resumen de los últimos 7 días</summary>
         <div class="mt-2">${rows.map((x) => `<div class="py-2.5 border-t border-[#252c38] text-xs space-y-1">
           <div class="flex items-center justify-between gap-2">
@@ -2329,7 +2330,10 @@
       const list = builderDraft.days_json[dIdx].exercises;
       const to = eIdx + delta;
       if (to < 0 || to >= list.length) return;
+      // Las letras quedan en orden según el lugar: el que sube a segundo pasa a ser B.
+      const codes = list.map((e) => String(e.code ?? '')).sort((a, b) => (!a) - (!b) || a.localeCompare(b, 'es', { numeric: true }));
       [list[eIdx], list[to]] = [list[to], list[eIdx]];
+      list.forEach((e, i) => { e.code = codes[i]; });
       markDirty();
       renderBuilderDays();
     }
