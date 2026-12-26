@@ -164,7 +164,7 @@
     <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-sm w-full p-6 space-y-3">
       <h3 class="text-lg font-extrabold text-white">¿Qué discos pongo?</h3>
       <label class="block text-xs font-semibold text-slate-400">Peso total (kg)<input id="plateWeight" type="number" step="0.5" inputmode="decimal" oninput="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm" /></label>
-      <label class="block text-xs font-semibold text-slate-400">Barra<select id="plateBar" onchange="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm"><option value="20">20 kg</option><option value="15">15 kg</option><option value="10">10 kg</option></select></label>
+      <label class="block text-xs font-semibold text-slate-400">Barra<select id="plateBar" onchange="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm"><option value="25">25 kg (squat bar)</option><option value="20" selected>20 kg (olímpica)</option><option value="15">15 kg</option><option value="10">10 kg</option></select></label>
       <label class="block text-xs font-semibold text-slate-400">Disco más grande de tu gimnasio<select id="plateMax" onchange="savePlateMax(this.value); renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm"><option value="20">20 kg</option><option value="25">25 kg</option></select></label>
       <p id="plateResult" class="text-sm font-extrabold text-[#10b981]"></p>
       <button onclick="document.getElementById('platesModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-[#1a2029] text-white text-sm font-semibold">Cerrar</button>
@@ -2192,6 +2192,7 @@
       let max = '20';
       try { max = localStorage.getItem('plateMax') === '25' ? '25' : '20'; } catch (_) {}
       document.getElementById('plateMax').value = max;
+      document.getElementById('plateBar').value = '20'; // siempre arranca en la olímpica
       document.getElementById('platesModal').classList.remove('hidden');
       renderPlates();
     }
