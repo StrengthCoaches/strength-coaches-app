@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.1 · 28/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.2 · 28/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -1926,7 +1926,10 @@
             ? `<div class="mt-3"><label class="${lbl}">Series de aproximación</label><textarea rows="2" placeholder="Ej: 2x5x20, 1x5x60, 1x3x80, 1x2x90" oninput="${set('warmup')}" class="${field}">${escapeHtml(ex.warmup)}</textarea></div>`
             : '';
           const videoHtml = `<div class="mt-3"><label class="${lbl}">Video (link de YouTube, opcional)</label><input type="url" value="${escapeHtml(ex.youtube_url)}" placeholder="https://youtu.be/..." oninput="${set('youtube_url')}" class="${field}" /></div>`;
-          const extraRow = `${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
+          const swapHtml = ex.category === 'accessory' && selectedCoachRoutineId
+            ? `<button type="button" data-swap="${dIdx}-${eIdx}" onclick="openSwap(${dIdx},${eIdx})" class="mt-3 px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#10b981] text-xs font-bold">⇄ Cambiar en las semanas siguientes</button>`
+            : '';
+          const extraRow = `${swapHtml}${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
               ${liftTypeHtml}
               <div class="${ex.mode === 'pyramid' ? 'hidden' : ''}"><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
                 <option value="straight" ${ex.scheme !== 'top_backdown' ? 'selected' : ''}>Series planas</option>
@@ -2896,6 +2899,79 @@
         await loadExtras();
         renderWarmups();
       });
+    }
+
+    // ── Cambiar un accesorio en esta semana y las siguientes ──
+    function followingWeeks() {
+      const list = getRoutinesForStudent(builderDraft.student_id);
+      const index = list.findIndex((r) => r.id === selectedCoachRoutineId);
+      return index < 0 ? [] : list.slice(index + 1);
+    }
+    // Devuelve una copia de los días con el ejercicio reemplazado, y cuántos cambió o salteó.
+    function swapInDays(days, target, routineId) {
+      const copy = structuredClone(days);
+      const day = copy.find((d) => sameName(d.name) === sameName(target.dayName)) || copy[target.dayIndex];
+      let changed = 0;
+      let logged = 0;
+      (day?.exercises || []).forEach((ex, i) => {
+        if (ex.category !== 'accessory' || sameName(ex.name) !== sameName(target.oldName)) return;
+        if (getCoachLog(routineId, ex.id)) { logged += 1; return; }
+        day.exercises[i] = {
+          ...ex, id: newExId(), name: target.name, youtube_url: target.video,
+          weight: '', pyramidWeights: [], notes: target.keepNotes ? ex.notes : '',
+        };
+        changed += 1;
+      });
+      return { days: copy, changed, logged };
+    }
+    function openSwap(dIdx, eIdx) {
+      const day = builderDraft.days_json[dIdx];
+      const oldName = day.exercises[eIdx].name;
+      if (!oldName.trim()) return showToast('Ese ejercicio no tiene nombre', true);
+      if (builderDraft.isNew || !selectedCoachRoutineId) return showToast('Primero guardá la semana', true);
+      openExtra(`Cambiar "${oldName}"`, `
+        <p class="text-xs text-slate-400">${escapeHtml(day.name)}: se cambia en esta semana y en las ${followingWeeks().length} siguientes. Las series, reps y pausas de cada semana quedan igual, y los kilos quedan en blanco.</p>
+        <label class="block text-xs font-bold text-slate-400">Ejercicio nuevo<input id="swapName" list="exerciseNames" class="${inputCls}" /></label>
+        <label class="block text-xs font-bold text-slate-400">Video (opcional)<input id="swapVideo" type="url" placeholder="https://youtu.be/..." class="${inputCls}" /></label>
+        <label class="flex items-center gap-2 text-sm text-slate-200"><input id="swapKeepNotes" type="checkbox" checked /> Conservar las notas de cada semana</label>
+        <button id="swapBtn" onclick="applySwap(${dIdx},${eIdx})" class="${mainBtnCls} w-full">Cambiar</button>`);
+    }
+    async function applySwap(dIdx, eIdx) {
+      const name = document.getElementById('swapName').value.trim();
+      const day = builderDraft.days_json[dIdx];
+      if (!name) return showToast('Escribí el ejercicio nuevo', true);
+      const known = [...exerciseLibrary().values()].find((e) => sameName(e.name) === sameName(name));
+      const target = {
+        dayName: day.name, dayIndex: dIdx, oldName: day.exercises[eIdx].name, name,
+        video: document.getElementById('swapVideo').value.trim() || known?.youtube_url || '',
+        keepNotes: document.getElementById('swapKeepNotes').checked,
+      };
+      const next = followingWeeks();
+      document.getElementById('swapBtn').disabled = true;
+      // Primero la semana abierta (con lo que ya tuvieras editado en ella).
+      const current = swapInDays(builderDraft.days_json, target, selectedCoachRoutineId);
+      builderDraft.days_json = current.days;
+      markDirty();
+      closeExtra();
+      renderBuilderDays();
+      await persistDraft(false);
+      if (draftDirty) return;
+      let weeks = current.changed ? 1 : 0;
+      let logged = current.logged;
+      let failed = 0;
+      for (const routine of next) {
+        const result = swapInDays(normalizeDays(routine.days_json), target, routine.id);
+        logged += result.logged;
+        if (!result.changed) continue;
+        const { data, error } = await sb.from('routines')
+          .update({ days_json: result.days, updated_at: new Date().toISOString() })
+          .eq('id', routine.id).eq('coach_id', currentUser.id).select('id');
+        if (error || !data?.length) failed += 1;
+        else weeks += 1;
+      }
+      await refreshCoachData();
+      const extra = `${logged ? ` · ${logged} sin cambiar porque el alumno ya anotó algo` : ''}${failed ? ` · ${failed} semana(s) fallaron, probá de nuevo` : ''}`;
+      showToast(`Cambiado en ${weeks} semana(s)${extra}`, !!failed);
     }
 
     // ── Plantillas ──
