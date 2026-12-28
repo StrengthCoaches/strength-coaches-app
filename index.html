@@ -200,6 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.0 · 28/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -370,6 +371,7 @@
               <button id="coachLogsBtn" onclick="openLogsModal(builderDraft.student_id, selectedCoachRoutineId)" class="hidden px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold">📋 Registros</button>
               <button id="coachVisibilityBtn" onclick="toggleWeekVisibility()" class="hidden px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold"></button>
               <button id="coachActivateWeekBtn" onclick="activateSelectedCoachWeek()" class="hidden px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">Activar esta semana</button>
+              <button id="coachShowAllBtn" onclick="requestShowAllWeeks()" class="hidden px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold">Mostrar todas al alumno</button>
               <button id="coachDeleteWeekBtn" onclick="requestDeleteSelectedCoachWeek()" class="hidden px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-xs font-bold">🗑 Eliminar esta semana</button>
             </div>
           </div>
@@ -876,6 +878,8 @@
         if (rutRes.error) throw rutRes.error;
         coachStudents = stuRes.data || [];
         coachRoutines = rutRes.data || [];
+        await loadWeekChoices();
+        coachStudents.forEach((s) => markCurrentWeek(getRoutinesForStudent(s.id), s.id));
 
         // La RLS ya limita los registros a los alumnos de este entrenador.
         try {
@@ -932,6 +936,112 @@
         console.error(err);
         showToast('Error al guardar 1RM', true);
       }
+    }
+
+    // ── SEMANA ACTUAL AUTOMÁTICA ──────────────────────────────
+    // Manda la fecha de inicio de cada semana. Si alguien marca "estoy haciendo esta semana",
+    // esa pasa a ser la actual y las siguientes se corren la misma cantidad de semanas.
+    let autoWeeks = false;   // queda en false si falta la tabla week_choice en Supabase
+    let weekChoices = {};    // id de alumno -> { routine_id, chosen_on }
+
+    function daysBetween(fromIso, toIso) {
+      return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86400000);
+    }
+    function weekShift(list, choice) {
+      const anchor = choice && list.find((r) => String(r.id) === String(choice.routine_id) && r.is_published !== false);
+      if (!anchor || !anchor.start_date) return { anchor: null, days: 0 };
+      return { anchor, days: Math.floor(daysBetween(anchor.start_date, choice.chosen_on) / 7) * 7 };
+    }
+    // "list" viene ordenada por fecha de inicio.
+    function currentWeek(list, choice, today = todayISO()) {
+      const visible = list.filter((r) => r.is_published !== false);
+      const { anchor, days } = weekShift(visible, choice);
+      if (anchor && daysBetween(anchor.start_date, today) < days + 7) return anchor;
+      const started = visible.filter((r) => r.start_date && daysBetween(r.start_date, today) >= days);
+      return started[started.length - 1] || visible[0] || null;
+    }
+    function markCurrentWeek(list, studentId) {
+      if (!autoWeeks) return;
+      const current = currentWeek(list, weekChoices[studentId]);
+      list.forEach((r) => { r.is_active = r === current; });
+    }
+    async function loadWeekChoices(studentId) {
+      try {
+        let query = sb.from('week_choice').select('*');
+        if (studentId) query = query.eq('student_id', studentId);
+        const { data, error } = await query;
+        if (error) throw error;
+        weekChoices = Object.fromEntries((data || []).map((c) => [c.student_id, c]));
+        autoWeeks = true;
+      } catch (err) {
+        console.warn('Semanas automáticas desactivadas:', err?.message || err);
+        weekChoices = {};
+        autoWeeks = false;
+      }
+      const publishLabel = document.querySelector('#publishBtn span');
+      if (publishLabel && autoWeeks) publishLabel.textContent = 'Publicar (el alumno la ve)';
+    }
+    async function setWeekChoice(studentId, routineId) {
+      const del = await sb.from('week_choice').delete().eq('student_id', studentId);
+      if (del.error) throw del.error;
+      delete weekChoices[studentId];
+      if (!routineId) return;
+      const row = { student_id: studentId, routine_id: String(routineId), chosen_on: todayISO() };
+      const ins = await sb.from('week_choice').insert(row);
+      if (ins.error) throw ins.error;
+      weekChoices[studentId] = row;
+    }
+
+    function requestMyWeek() {
+      const week = studentRoutine;
+      if (!week) return;
+      openConfirmModal(
+        'Estoy haciendo esta semana',
+        `"${week.title}" pasa a ser tu semana actual y las siguientes se corren a partir de ella. Marcala solo si lo acordaste con tu entrenador.`,
+        async () => {
+          try {
+            await setWeekChoice(currentUser.id, week.id);
+            markCurrentWeek(studentRoutines, currentUser.id);
+            renderStudentView();
+            showToast('Listo, esta es tu semana actual');
+          } catch (err) {
+            console.error(err);
+            showToast('No se pudo guardar. Probá de nuevo.', true);
+          }
+        }
+      );
+    }
+
+    async function resetWeekChoice(studentId) {
+      try {
+        await setWeekChoice(studentId, null);
+        await refreshCoachData();
+        showToast('Volvió al calendario');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo volver al calendario', true);
+      }
+    }
+
+    function weekShiftNoteHtml(studentId) {
+      const list = getRoutinesForStudent(studentId);
+      const choice = weekChoices[studentId];
+      const { anchor, days } = weekShift(list, choice);
+      if (!anchor || !days) return '';
+      const n = Math.abs(days / 7);
+      return `<p class="mt-2 text-xs font-bold text-amber-300">🔁 ${n} semana(s) ${days > 0 ? 'atrasado' : 'adelantado'}: se marcó S${list.indexOf(anchor) + 1} el ${escapeHtml(choice.chosen_on.split('-').reverse().slice(0, 2).join('/'))} · <button onclick="resetWeekChoice('${studentId}')" class="underline">Volver al calendario</button></p>`;
+    }
+
+    function requestShowAllWeeks() {
+      const studentId = builderDraft.student_id;
+      const ids = getRoutinesForStudent(studentId).filter((r) => r.is_published === false).map((r) => r.id);
+      if (!ids.length) return;
+      openConfirmModal('Mostrar todas al alumno', `El alumno va a poder ver ${ids.length} semana(s) que hoy están ocultas. Revisá que estén terminadas.`, async () => {
+        const { error } = await sb.from('routines').update({ is_published: true, updated_at: new Date().toISOString() }).in('id', ids);
+        if (error) return showToast('No se pudieron mostrar', true);
+        showToast('El alumno ya ve todas las semanas');
+        await refreshCoachData();
+      });
     }
 
     function getRoutinesForStudent(studentId) { return coachRoutines.filter((r) => r.student_id === studentId); }
@@ -995,6 +1105,7 @@
       if (!selectedCoachRoutineId || !builderDraft.student_id) return;
       try {
         await activateRoutine(selectedCoachRoutineId, builderDraft.student_id);
+        if (autoWeeks) await setWeekChoice(builderDraft.student_id, selectedCoachRoutineId);
         showToast('Semana activada para el alumno');
         await refreshCoachData();
       } catch (err) {
@@ -1005,7 +1116,7 @@
 
     async function toggleWeekVisibility() {
       const week = coachRoutines.find((r) => r.id === selectedCoachRoutineId);
-      if (!week || week.is_active) return;
+      if (!week || (week.is_active && !autoWeeks)) return;
       const visible = week.is_published === false;
       const { error } = await sb.from('routines').update({ is_published: visible, updated_at: new Date().toISOString() }).eq('id', week.id);
       if (error) return showToast('No se pudo cambiar la visibilidad', true);
@@ -1030,7 +1141,7 @@
 
             // Solo se reactiva una semana que el alumno ya podía ver (nunca un borrador).
             const fallback = coachRoutines.filter((r) => r.student_id === week.student_id && r.id !== week.id && r.is_published !== false).pop();
-            if (week.is_active && fallback) await activateRoutine(fallback.id, week.student_id);
+            if (!autoWeeks && week.is_active && fallback) await activateRoutine(fallback.id, week.student_id);
 
             showToast('Semana eliminada de la app');
             selectedCoachRoutineId = null;
@@ -1082,6 +1193,7 @@
                   : `<span class="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-400 border border-[#252c38]">Sin rutina activa</span>`}
                 <span class="text-[11px] text-slate-400">${studentRuts.length} semana(s)</span>
               </div>
+              ${autoWeeks ? weekShiftNoteHtml(stu.id) : ''}
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div class="rounded-xl p-2.5" style="background:#fff799; color:#1a1a1a;">
@@ -1105,7 +1217,7 @@
               <button onclick="openStudentModal('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">🔑 Contraseña</button>
               <button onclick="openLogsModal('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">📋 Registros</button>
               <button onclick="editStudentRoutineInBuilder('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-white">${studentRuts.length > 0 ? 'Ver / Editar semanas' : '+ Asignar rutina'}</button>
-              ${active ? `<button onclick="confirmArchiveRoutine('${active.id}','${escapeJsSingle(stu.full_name)}','${escapeJsSingle(active.title)}')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300">Archivar</button>` : ''}
+              ${active && !autoWeeks ? `<button onclick="confirmArchiveRoutine('${active.id}','${escapeJsSingle(stu.full_name)}','${escapeJsSingle(active.title)}')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300">Archivar</button>` : ''}
             </div>
           </div>
         `;
@@ -1218,7 +1330,8 @@
       deleteBtn.classList.toggle('hidden', !week);
       document.getElementById('coachLogsBtn').classList.toggle('hidden', !week);
       activateBtn.classList.toggle('hidden', !week || week.is_active);
-      visibilityBtn.classList.toggle('hidden', !week || week.is_active);
+      visibilityBtn.classList.toggle('hidden', !week || (week.is_active && !autoWeeks));
+      document.getElementById('coachShowAllBtn').classList.toggle('hidden', !weekList.some((r) => r.is_published === false));
       visibilityBtn.textContent = hidden ? 'Mostrar al alumno' : 'Ocultar al alumno';
 
       document.getElementById('builderTitle').value = builderDraft.title || '';
@@ -1910,7 +2023,11 @@
           draft.isNew = false;
           selectedCoachRoutineId = routineId;
         }
-        if (publish) await activateRoutine(routineId, draft.student_id);
+        if (publish && autoWeeks) {
+          // La fecha decide cuál es la actual: publicar solo la hace visible.
+          const shown = await sb.from('routines').update({ is_published: true }).eq('id', routineId);
+          if (shown.error) throw shown.error;
+        } else if (publish) await activateRoutine(routineId, draft.student_id);
         draftDirty = false;
         showToast(publish ? 'Rutina publicada en vivo' : 'Cambios guardados');
         await refreshCoachData();
@@ -1934,6 +2051,8 @@
         const { data: routines, error } = await sb.from('routines').select('*').eq('student_id', currentUser.id).order('start_date', { ascending: true }).order('created_at', { ascending: true });
         if (error) throw error;
         studentRoutines = (routines || []).filter((r) => r.is_published !== false);
+        await loadWeekChoices(currentUser.id);
+        markCurrentWeek(studentRoutines, currentUser.id);
         if (studentRoutines.length > 0) {
           const activeIdx = studentRoutines.findIndex((r) => r.is_active);
           activeRoutineIndex = activeIdx !== -1 ? activeIdx : studentRoutines.length - 1;
@@ -2000,10 +2119,8 @@
     function setStudentDay(idx) { activeStudentDayIndex = idx; renderStudentView(); }
     function toggleWarmup(key) { expandedWarmups[key] = !expandedWarmups[key]; renderStudentView(); }
     // Se puede anotar en la semana activa y en las anteriores (alumnos atrasados), no en las que vienen.
-    function isStudentReadOnly() {
-      const activeIdx = studentRoutines.findIndex((r) => r.is_active);
-      return !studentRoutine || activeRoutineIndex > activeIdx;
-    }
+    // El alumno puede ver y anotar en todas las semanas que tenga visibles.
+    function isStudentReadOnly() { return !studentRoutine; }
 
     let logsByRoutine = {};
     const logTimers = {};
@@ -2570,10 +2687,11 @@
         ${weekNavHtml}
         <div class="bg-[#14181f] border border-[#252c38] rounded-3xl p-4">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider ${readOnly ? 'text-amber-300' : 'text-[#10b981]'}">${readOnly ? 'Próxima · Solo lectura' : studentRoutine.is_active ? 'Rutina Actual' : 'Semana anterior'}</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider ${readOnly ? 'text-amber-300' : 'text-[#10b981]'}">${studentRoutine.is_active ? 'Rutina Actual' : activeRoutineIndex > studentRoutines.findIndex((r) => r.is_active) ? 'Semana que viene' : 'Semana anterior'}</span>
             <span class="text-[11px] text-slate-400">${dateLabel}</span>
           </div>
           <h2 class="text-xl font-extrabold text-white mt-1">${escapeHtml(studentRoutine.title)}</h2>
+          ${autoWeeks && !studentRoutine.is_active ? '<button id="myWeekBtn" onclick="requestMyWeek()" class="mt-3 w-full py-3 rounded-2xl bg-[#1a2029] border border-[#10b981] text-[#10b981] text-sm font-extrabold">📍 Estoy haciendo esta semana</button>' : ''}
         </div>
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">${dayTabs}</div>
         <div id="studentSwipeArea" ontouchstart="handleStudentTouchStart(event)" ontouchend="handleStudentTouchEnd(event)" class="space-y-4">${cards}</div>
