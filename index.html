@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.0 · 28/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.1 · 28/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -327,13 +327,18 @@
       <!-- PANEL ENTRENADOR -->
       <section id="coachView" class="hidden space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#252c38] pb-3">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button id="tabStudentsBtn" onclick="setCoachTab('students')" class="px-4 py-2.5 rounded-xl text-sm font-bold transition-all">Mis Alumnos</button>
             <button id="tabBuilderBtn" onclick="setCoachTab('builder')" class="px-4 py-2.5 rounded-xl text-sm font-semibold transition-all">Constructor de Rutinas</button>
+            <button id="tabTemplatesBtn" onclick="setCoachTab('templates')" class="hidden px-4 py-2.5 rounded-xl text-sm font-semibold transition-all">📁 Plantillas</button>
+            <button id="tabWarmupsBtn" onclick="setCoachTab('warmups')" class="hidden px-4 py-2.5 rounded-xl text-sm font-semibold transition-all">🔥 Warm Up</button>
           </div>
           <button id="backupBtn" onclick="downloadBackup()" class="ml-auto text-xs font-semibold text-emerald-300 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30">⬇ Descargar copia</button>
           <button onclick="refreshCoachData()" class="text-xs font-semibold text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-[#14181f] border border-[#252c38]">↻ Actualizar datos</button>
         </div>
+
+        <div id="coachTemplatesTab" class="hidden space-y-4"></div>
+        <div id="coachWarmupsTab" class="hidden space-y-4"></div>
 
         <div id="coachStudentsTab" class="space-y-5">
           <div>
@@ -896,8 +901,8 @@
           if (first) loadRoutineIntoDraft(first);
           else builderDraft = createBlankDraft(sid);
         }
-        if (currentCoachTab === 'students') renderCoachStudents();
-        else renderBuilder();
+        await loadExtras();
+        setCoachTab(currentCoachTab);
       } catch (err) {
         console.error(err);
         showToast('Error al cargar datos de Supabase', true);
@@ -906,15 +911,21 @@
 
     function setCoachTab(tab) {
       currentCoachTab = tab;
-      document.getElementById('coachStudentsTab').classList.toggle('hidden', tab !== 'students');
-      document.getElementById('coachBuilderTab').classList.toggle('hidden', tab !== 'builder');
-      document.getElementById('tabStudentsBtn').className = tab === 'students'
-        ? 'px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1a2029] text-white border border-[#2f3848] transition-all'
-        : 'px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white transition-all';
-      document.getElementById('tabBuilderBtn').className = tab === 'builder'
-        ? 'px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1a2029] text-white border border-[#2f3848] transition-all'
-        : 'px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white transition-all';
-      if (tab === 'students') renderCoachStudents();
+      const tabs = { students: 'Students', builder: 'Builder', templates: 'Templates', warmups: 'Warmups' };
+      Object.entries(tabs).forEach(([key, name]) => {
+        document.getElementById(`coach${name}Tab`).classList.toggle('hidden', tab !== key);
+        const btn = document.getElementById(`tab${name}Btn`);
+        btn.className = (tab === key
+          ? 'px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1a2029] text-white border border-[#2f3848] transition-all'
+          : 'px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white transition-all')
+          + ((key === 'templates' || key === 'warmups') && !hasExtras ? ' hidden' : '');
+      });
+      renderCoachTab();
+    }
+    function renderCoachTab() {
+      if (currentCoachTab === 'students') renderCoachStudents();
+      else if (currentCoachTab === 'templates') renderTemplates();
+      else if (currentCoachTab === 'warmups') renderWarmups();
       else renderBuilder();
     }
 
@@ -1194,6 +1205,7 @@
                 <span class="text-[11px] text-slate-400">${studentRuts.length} semana(s)</span>
               </div>
               ${autoWeeks ? weekShiftNoteHtml(stu.id) : ''}
+              ${hasExtras ? warmupSelectHtml(stu.id) : ''}
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div class="rounded-xl p-2.5" style="background:#fff799; color:#1a1a1a;">
@@ -2052,6 +2064,7 @@
         if (error) throw error;
         studentRoutines = (routines || []).filter((r) => r.is_published !== false);
         await loadWeekChoices(currentUser.id);
+        await loadExtras(currentUser.id);
         markCurrentWeek(studentRoutines, currentUser.id);
         if (studentRoutines.length > 0) {
           const activeIdx = studentRoutines.findIndex((r) => r.is_active);
@@ -2693,6 +2706,7 @@
           <h2 class="text-xl font-extrabold text-white mt-1">${escapeHtml(studentRoutine.title)}</h2>
           ${autoWeeks && !studentRoutine.is_active ? '<button id="myWeekBtn" onclick="requestMyWeek()" class="mt-3 w-full py-3 rounded-2xl bg-[#1a2029] border border-[#10b981] text-[#10b981] text-sm font-extrabold">📍 Estoy haciendo esta semana</button>' : ''}
         </div>
+        ${warmupButtonHtml()}
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">${dayTabs}</div>
         <div id="studentSwipeArea" ontouchstart="handleStudentTouchStart(event)" ontouchend="handleStudentTouchEnd(event)" class="space-y-4">${cards}</div>
         ${dayNoteHtml}
@@ -2708,6 +2722,344 @@
     window.addEventListener('beforeunload', (e) => { if (draftDirty) { e.preventDefault(); e.returnValue = ''; } });
 
     initAuth();
+  </script>
+
+  <!-- MODAL DE WARM UP Y PLANTILLAS -->
+  <div id="extraModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="extraTitle" class="text-lg font-extrabold text-white"></h3>
+        <button onclick="closeExtra()" aria-label="Cerrar" class="w-9 h-9 flex-shrink-0 rounded-full bg-[#1a2029] text-white font-bold">✕</button>
+      </div>
+      <div id="extraBody" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    // ── WARM UP Y PLANTILLAS ──────────────────────────────
+    let hasExtras = false;      // false si todavía no se ejecutó el SQL
+    let warmups = [];
+    let warmupChoices = {};     // id de alumno -> { warmup_id, disabled }
+    let templates = [];
+    let warmupDraft = null;
+
+    const WHEN_LABELS = { always: 'Siempre', squat: 'Sentadilla', deadlift: 'Peso muerto', bench: 'Banca' };
+    const inputCls = 'w-full px-3 py-2 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm';
+    const btnCls = 'px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-100 text-xs font-bold';
+    const mainBtnCls = 'px-4 py-2.5 rounded-xl bg-[#10b981] text-[#0b0d10] text-sm font-extrabold';
+
+    async function loadExtras(studentId) {
+      try {
+        const get = async (query) => { const { data, error } = await query; if (error) throw error; return data || []; };
+        let choice = sb.from('student_warmup').select('*');
+        if (studentId) choice = choice.eq('student_id', studentId);
+        warmups = await get(sb.from('warmups').select('*'));
+        warmupChoices = Object.fromEntries((await get(choice)).map((c) => [c.student_id, c]));
+        templates = studentId ? [] : await get(sb.from('templates').select('*'));
+        warmups.sort((a, b) => a.name.localeCompare(b.name));
+        templates.sort((a, b) => a.name.localeCompare(b.name));
+        hasExtras = true;
+      } catch (err) {
+        console.warn('Warm Up y Plantillas desactivados:', err?.message || err);
+        warmups = []; templates = []; warmupChoices = {}; hasExtras = false;
+      }
+    }
+
+    function openExtra(title, html) {
+      document.getElementById('extraTitle').textContent = title;
+      document.getElementById('extraBody').innerHTML = html;
+      document.getElementById('extraModal').classList.remove('hidden');
+    }
+    function closeExtra() { document.getElementById('extraModal').classList.add('hidden'); warmupDraft = null; }
+
+    // ── Warm up: alumno ──
+    function studentWarmup() {
+      const choice = warmupChoices[currentUser.id];
+      if (choice?.disabled) return null;
+      return warmups.find((w) => w.id === choice?.warmup_id)
+        || warmups.find((w) => w.is_default && w.coach_id === currentProfile.coach_id) || null;
+    }
+    function warmupButtonHtml() {
+      return hasExtras && studentWarmup()
+        ? '<button id="warmupBtn" onclick="openWarmup()" class="w-full py-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-sm font-extrabold">🔥 Warm Up</button>'
+        : '';
+    }
+    function warmupLineHtml(line) {
+      const url = String(line).match(/https?:\/\/\S+/)?.[0];
+      const text = escapeHtml(url ? line.replace(url, '').trim() : line);
+      return `<li class="py-2 border-b border-[#252c38] text-sm text-slate-100">${text}${url && safeVideoUrl(url) ? ` <a href="${escapeHtml(safeVideoUrl(url))}" target="_blank" rel="noopener" class="text-[#10b981] font-bold whitespace-nowrap">▶ video</a>` : ''}</li>`;
+    }
+    function openWarmup() {
+      const warmup = studentWarmup();
+      if (!warmup) return;
+      const day = normalizeDays(studentRoutine.days_json)[activeStudentDayIndex];
+      const lifts = new Set((day?.exercises || []).map((e) => e.category));
+      openExtra(`Warm Up · ${day?.name || ''}`, warmup.parts.filter((p) => p.when === 'always' || lifts.has(p.when))
+        .map((p) => `<div><p class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">${escapeHtml(p.title)}</p><ul>${(p.items || []).map(warmupLineHtml).join('')}</ul></div>`).join(''));
+    }
+
+    // ── Warm up: entrenador ──
+    function warmupSelectHtml(studentId) {
+      const choice = warmupChoices[studentId];
+      const mine = warmups.find((w) => w.is_default && w.coach_id === currentUser.id);
+      const value = choice?.disabled ? 'none' : choice?.warmup_id || '';
+      return `<label class="mt-2 flex items-center gap-2 text-xs font-bold text-slate-400">🔥 Warm Up
+        <select data-warmup="${studentId}" onchange="setStudentWarmup('${studentId}', this.value)" class="flex-1 px-2 py-1.5 rounded-lg bg-[#1a2029] text-white text-xs">
+          <option value="">Mi predeterminado${mine ? ` (${escapeHtml(mine.name)})` : ' (todavía no tenés)'}</option>
+          ${warmups.map((w) => `<option value="${w.id}" ${value === w.id ? 'selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}
+          <option value="none" ${value === 'none' ? 'selected' : ''}>Sin Warm Up</option>
+        </select></label>`;
+    }
+    async function setStudentWarmup(studentId, value) {
+      try {
+        const del = await sb.from('student_warmup').delete().eq('student_id', studentId);
+        if (del.error) throw del.error;
+        if (value) {
+          const ins = await sb.from('student_warmup').insert({ student_id: studentId, warmup_id: value === 'none' ? null : value, disabled: value === 'none' });
+          if (ins.error) throw ins.error;
+        }
+        await loadExtras();
+        showToast('Warm Up actualizado');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo cambiar el Warm Up', true);
+      }
+    }
+    function renderWarmups() {
+      document.getElementById('coachWarmupsTab').innerHTML = `
+        <div class="flex flex-wrap items-center gap-2"><button onclick="editWarmup()" class="${mainBtnCls}">+ Nuevo Warm Up</button>
+          <p class="text-xs text-slate-400">Tu predeterminado lo ven todos tus alumnos, salvo que les elijas otro en su tarjeta.</p></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${warmups.map((w) => {
+          const own = w.coach_id === currentUser.id;
+          return `<div class="bg-[#14181f] border ${own && w.is_default ? 'border-[#10b981]' : 'border-[#252c38]'} rounded-2xl p-4 space-y-3">
+            <div><h3 class="font-bold text-white">${escapeHtml(w.name)}</h3>
+              <p class="text-xs text-slate-400">${own ? (w.is_default ? '✓ Tu predeterminado' : 'Tuyo') : 'Del otro coach'} · ${w.parts.reduce((n, p) => n + (p.items || []).length, 0)} ejercicios</p></div>
+            <div class="flex flex-wrap gap-2">
+              ${own ? `<button onclick="editWarmup('${w.id}')" class="${btnCls}">Ver / Editar</button>` : ''}
+              <button onclick="editWarmup('${w.id}', true)" class="${btnCls}">Copiar</button>
+              ${own && !w.is_default ? `<button onclick="makeDefaultWarmup('${w.id}')" class="${btnCls}">Usar como predeterminado</button><button onclick="deleteWarmup('${w.id}')" class="${btnCls} text-rose-300">Borrar</button>` : ''}
+            </div></div>`;
+        }).join('') || '<p class="text-sm text-slate-400">Todavía no hay ningún Warm Up.</p>'}</div>`;
+    }
+    function editWarmup(id, copy = false) {
+      const source = warmups.find((w) => w.id === id);
+      warmupDraft = {
+        id: source && !copy ? source.id : null,
+        name: source ? (copy ? `Copia de ${source.name}` : source.name) : '',
+        parts: source ? structuredClone(source.parts) : [{ title: 'Primera parte', when: 'always', items: [] }],
+      };
+      renderWarmupEditor();
+    }
+    function renderWarmupEditor() {
+      const draft = warmupDraft;
+      openExtra(draft.id ? 'Editar Warm Up' : 'Nuevo Warm Up', `
+        <input id="warmupName" value="${escapeHtml(draft.name)}" oninput="warmupDraft.name = this.value" placeholder="Nombre (ej: Celi - María)" class="${inputCls}" />
+        <p class="text-xs text-slate-400">Un ejercicio por renglón. Podés pegar una lista entera, y sumar el enlace de un video al final del renglón.</p>
+        ${draft.parts.map((p, i) => `<div class="rounded-2xl border border-[#252c38] p-3 space-y-2">
+          <div class="flex gap-2"><input value="${escapeHtml(p.title)}" oninput="warmupDraft.parts[${i}].title = this.value" aria-label="Nombre de la parte" class="${inputCls}" />
+            <button onclick="warmupDraft.parts.splice(${i}, 1); renderWarmupEditor()" class="${btnCls} text-rose-300">Quitar</button></div>
+          <label class="flex items-center gap-2 text-xs text-slate-400">Se muestra
+            <select onchange="warmupDraft.parts[${i}].when = this.value" class="${inputCls}">${Object.entries(WHEN_LABELS).map(([k, v]) => `<option value="${k}" ${p.when === k ? 'selected' : ''}>${k === 'always' ? v : `Los días de ${v}`}</option>`).join('')}</select></label>
+          <textarea data-part="${i}" rows="${Math.min(10, Math.max(3, (p.items || []).length + 1))}" oninput="warmupDraft.parts[${i}].items = this.value.split('\\n')" class="${inputCls}">${escapeHtml((p.items || []).join('\n'))}</textarea>
+        </div>`).join('')}
+        <div class="flex flex-wrap justify-between gap-2">
+          <button onclick="warmupDraft.parts.push({ title: 'Otra parte', when: 'always', items: [] }); renderWarmupEditor()" class="${btnCls}">+ Agregar parte</button>
+          <button id="saveWarmupBtn" onclick="saveWarmup()" class="${mainBtnCls}">Guardar</button>
+        </div>`);
+    }
+    async function saveWarmup() {
+      const draft = warmupDraft;
+      const name = draft.name.trim();
+      const parts = draft.parts.map((p) => ({ ...p, items: (p.items || []).map((l) => l.trim()).filter(Boolean) })).filter((p) => p.items.length);
+      if (!name || !parts.length) return showToast('Poné un nombre y al menos un ejercicio', true);
+      const row = { name, parts };
+      const { error } = draft.id
+        ? await sb.from('warmups').update(row).eq('id', draft.id)
+        : await sb.from('warmups').insert({ ...row, coach_id: currentUser.id, is_default: !warmups.some((w) => w.coach_id === currentUser.id && w.is_default) });
+      if (error) return showToast('No se pudo guardar', true);
+      closeExtra();
+      await loadExtras();
+      renderWarmups();
+      showToast('Warm Up guardado');
+    }
+    async function makeDefaultWarmup(id) {
+      const off = await sb.from('warmups').update({ is_default: false }).eq('coach_id', currentUser.id);
+      const on = off.error ? off : await sb.from('warmups').update({ is_default: true }).eq('id', id);
+      if (on.error) return showToast('No se pudo cambiar', true);
+      await loadExtras();
+      renderWarmups();
+    }
+    function deleteWarmup(id) {
+      openConfirmModal('Borrar Warm Up', 'Los alumnos que lo tengan vuelven a ver tu predeterminado.', async () => {
+        const { error } = await sb.from('warmups').delete().eq('id', id);
+        if (error) return showToast('No se pudo borrar', true);
+        await loadExtras();
+        renderWarmups();
+      });
+    }
+
+    // ── Plantillas ──
+    function renderTemplates() {
+      document.getElementById('coachTemplatesTab').innerHTML = `
+        <div class="flex flex-wrap gap-2">
+          <label class="${mainBtnCls} cursor-pointer">📥 Importar plantillas<input id="templateFile" type="file" accept=".json,application/json" multiple onchange="importTemplateFiles(this)" class="hidden" /></label>
+          <button onclick="openSaveTemplate()" class="${btnCls}">Guardar semanas de un alumno como plantilla</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${templates.map((t) => `<div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4 space-y-3">
+            <div><h3 class="font-bold text-white">${escapeHtml(t.name)}</h3>
+              <p class="text-xs text-slate-400">${t.data.weeks.length} semanas · hasta ${Math.max(...t.data.weeks.map((w) => w.days.length))} días por semana${t.coach_id === currentUser.id ? '' : ' · del otro coach'}</p></div>
+            <div class="flex flex-wrap gap-2"><button onclick="openUseTemplate('${t.id}')" class="${mainBtnCls}">Usar con un alumno</button>
+              ${t.coach_id === currentUser.id ? `<button onclick="deleteTemplate('${t.id}')" class="${btnCls} text-rose-300">Borrar</button>` : ''}</div>
+          </div>`).join('') || '<p class="text-sm text-slate-400">Todavía no hay plantillas. Tocá "Importar plantillas".</p>'}</div>`;
+    }
+    function validTemplate(data) {
+      return data?.type === 'plantilla' && typeof data.name === 'string' && Array.isArray(data.weeks) && data.weeks.length
+        && data.weeks.every((w) => Array.isArray(w.days) && w.days.every((d) => Array.isArray(d.exercises)));
+    }
+    async function importTemplateFiles(input) {
+      let ok = 0;
+      const problems = [];
+      for (const file of input.files) {
+        try {
+          const data = JSON.parse(await file.text());
+          if (!validTemplate(data)) throw new Error('no es una plantilla');
+          if (templates.some((t) => t.name === data.name && t.coach_id === currentUser.id)) throw new Error('ya la tenés');
+          const { error } = await sb.from('templates').insert({ coach_id: currentUser.id, name: data.name, data });
+          if (error) throw error;
+          ok += 1;
+        } catch (err) {
+          console.error(err);
+          problems.push(`${file.name}: ${err.message}`);
+        }
+      }
+      await loadExtras();
+      renderTemplates();
+      showToast(problems.length ? `No se importó ${problems.join(' · ')}` : `${ok} plantilla(s) importada(s)`, !!problems.length);
+    }
+    function deleteTemplate(id) {
+      openConfirmModal('Borrar plantilla', 'Las rutinas que ya cargaste a alumnos no se tocan.', async () => {
+        const { error } = await sb.from('templates').delete().eq('id', id);
+        if (error) return showToast('No se pudo borrar', true);
+        await loadExtras();
+        renderTemplates();
+      });
+    }
+    const studentOptions = () => coachStudents.map((s) => `<option value="${s.id}">${escapeHtml(s.full_name)}</option>`).join('');
+
+    function openUseTemplate(id) {
+      const t = templates.find((x) => x.id === id);
+      if (!t || !coachStudents.length) return showToast('Primero creá un alumno', true);
+      const today = todayISO();
+      const monday = addDaysISO(today, (8 - new Date(`${today}T00:00:00`).getDay()) % 7);
+      openExtra(`Usar "${t.name}"`, `
+        <label class="block text-xs font-bold text-slate-400">Alumno<select id="tplStudent" class="${inputCls}">${studentOptions()}</select></label>
+        <label class="block text-xs font-bold text-slate-400">Fecha de inicio de la semana 1<input id="tplStart" type="date" value="${monday}" class="${inputCls}" /></label>
+        ${(t.data.variants || []).map((v) => `<div class="rounded-2xl border border-[#252c38] p-3 space-y-2">
+          <p class="text-xs font-bold text-slate-300">${escapeHtml(v.label)}</p>
+          <select data-variant="${escapeHtml(v.key)}" class="${inputCls}">${v.options.map((o) => `<option ${o === v.default ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>
+          <input data-variant-max="${escapeHtml(v.key)}" type="number" step="0.5" inputmode="decimal" placeholder="1RM de ese ejercicio en kg (opcional)" class="${inputCls}" />
+        </div>`).join('')}
+        <p class="text-xs text-slate-400">Si dejás un 1RM vacío, esos ejercicios quedan sin porcentaje, con una nota para que definas el peso. Las semanas se crean ocultas para el alumno.</p>
+        <button id="tplCreateBtn" onclick="useTemplate('${id}')" class="${mainBtnCls} w-full">Crear las semanas</button>`);
+    }
+    function templateDays(days, variants, chosen, student) {
+      return days.map((day) => ({ name: day.name, exercises: day.exercises.map((source) => {
+        const { variant, variantPct, ...ex } = source;
+        const info = variants.find((v) => v.key === variant);
+        if (!info) return ex;
+        const pick = chosen[variant];
+        ex.name = pick.name || ex.name;
+        ex.category = info.lift;
+        if (ex.mode === 'percent' && variantPct) {
+          const main = Number(student[`${info.lift}_1rm`]) || 0;
+          if (pick.max > 0 && main > 0) {
+            ex.percent = Math.round((variantPct * pick.max / main) * 10) / 10;
+            ex.refLift = info.lift;
+          } else {
+            ex.mode = 'rpe';
+            delete ex.percent;
+            ex.notes = `${ex.notes || ''} Definir el peso (${variantPct}% del máximo de este ejercicio).`.trim();
+          }
+        }
+        return ex;
+      }) }));
+    }
+    async function useTemplate(id) {
+      const t = templates.find((x) => x.id === id);
+      const student = coachStudents.find((s) => s.id === document.getElementById('tplStudent').value);
+      const start = document.getElementById('tplStart').value;
+      if (!t || !student || !start) return showToast('Elegí alumno y fecha', true);
+      const chosen = {};
+      (t.data.variants || []).forEach((v) => {
+        chosen[v.key] = {
+          name: document.querySelector(`[data-variant="${v.key}"]`).value,
+          max: Number(document.querySelector(`[data-variant-max="${v.key}"]`).value) || 0,
+        };
+      });
+      const payload = t.data.weeks.map((week, i) => ({
+        coach_id: currentUser.id,
+        student_id: student.id,
+        title: `${t.name} - ${week.title || `Semana ${i + 1}`}`,
+        start_date: addDaysISO(start, i * 7),
+        end_date: addDaysISO(start, i * 7 + 6),
+        days_json: freshDays(templateDays(week.days, t.data.variants || [], chosen, student)),
+        is_active: false,
+        is_published: false,
+      }));
+      const overlap = getRoutinesForStudent(student.id).filter((r) => r.start_date >= start).length;
+      const create = async () => {
+        document.getElementById('tplCreateBtn') && (document.getElementById('tplCreateBtn').disabled = true);
+        const { data, error } = await sb.from('routines').insert(payload).select();
+        if (error) { console.error(error); return showToast('No se pudieron crear las semanas', true); }
+        closeExtra();
+        await refreshCoachData();
+        if (canLeaveDraft() && data?.[0]) loadRoutineIntoDraft(data[0]);
+        setCoachTab('builder');
+        showToast(`${payload.length} semanas creadas para ${student.full_name}, todavía ocultas`);
+      };
+      if (overlap) openConfirmModal('Fechas que se pisan', `${student.full_name} ya tiene ${overlap} semana(s) desde esa fecha en adelante. ¿Crear igual?`, create);
+      else await create();
+    }
+    function openSaveTemplate() {
+      if (!coachStudents.length) return showToast('Primero creá un alumno', true);
+      openExtra('Guardar como plantilla', `
+        <label class="block text-xs font-bold text-slate-400">Alumno<select id="saveTplStudent" onchange="fillSaveWeeks()" class="${inputCls}">${studentOptions()}</select></label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block text-xs font-bold text-slate-400">Desde<select id="saveTplFrom" class="${inputCls}"></select></label>
+          <label class="block text-xs font-bold text-slate-400">Hasta<select id="saveTplTo" class="${inputCls}"></select></label>
+        </div>
+        <input id="saveTplName" placeholder="Nombre de la plantilla" class="${inputCls}" />
+        <p class="text-xs text-slate-400">Los kilos anotados en las rutinas no se copian.</p>
+        <button id="saveTplBtn" onclick="saveTemplate()" class="${mainBtnCls} w-full">Guardar plantilla</button>`);
+      fillSaveWeeks();
+    }
+    function fillSaveWeeks() {
+      const list = getRoutinesForStudent(document.getElementById('saveTplStudent').value);
+      const options = list.map((r, i) => `<option value="${i}">S${i + 1}: ${escapeHtml(r.title)}</option>`).join('');
+      document.getElementById('saveTplFrom').innerHTML = options;
+      document.getElementById('saveTplTo').innerHTML = options;
+      document.getElementById('saveTplTo').value = String(list.length - 1);
+    }
+    async function saveTemplate() {
+      const list = getRoutinesForStudent(document.getElementById('saveTplStudent').value);
+      const from = Number(document.getElementById('saveTplFrom').value);
+      const to = Number(document.getElementById('saveTplTo').value);
+      const name = document.getElementById('saveTplName').value.trim();
+      if (!list.length || !name || to < from) return showToast('Revisá el nombre y las semanas', true);
+      const weeks = list.slice(from, to + 1).map((r, i) => ({
+        title: `Semana ${i + 1}`,
+        days: normalizeDays(r.days_json).map((d) => ({
+          name: d.name,
+          exercises: d.exercises.map(({ id, ...ex }) => ({ ...ex, weight: '', pyramidWeights: [] })),
+        })),
+      }));
+      const { error } = await sb.from('templates').insert({ coach_id: currentUser.id, name, data: { type: 'plantilla', name, variants: [], weeks } });
+      if (error) return showToast('No se pudo guardar la plantilla', true);
+      closeExtra();
+      await loadExtras();
+      renderTemplates();
+      showToast('Plantilla guardada');
+    }
   </script>
 </body>
 </html>
