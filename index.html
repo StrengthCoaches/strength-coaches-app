@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.3 · 28/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.4 · 28/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -2380,6 +2380,13 @@
       releaseScreen();
       document.getElementById('restBar').classList.add('hidden');
     }
+
+    // Ninguna casilla numérica acepta valores negativos. Corre antes que el guardado de cada casilla.
+    const isNumberBox = (el) => el instanceof HTMLInputElement && el.type === 'number';
+    document.addEventListener('keydown', (e) => { if (e.key === '-' && isNumberBox(e.target)) e.preventDefault(); }, true);
+    document.addEventListener('input', (e) => {
+      if (isNumberBox(e.target) && e.target.value.startsWith('-')) e.target.value = e.target.value.slice(1);
+    }, true);
 
     // CALCULADORA DE DISCOS
     const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
