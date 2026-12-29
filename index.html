@@ -164,7 +164,7 @@
   <div id="platesModal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
     <div class="bg-[#14181f] border border-[#252c38] rounded-3xl max-w-sm w-full p-6 space-y-3">
       <h3 class="text-lg font-extrabold text-white">¿Qué discos pongo?</h3>
-      <label class="block text-xs font-semibold text-slate-400">Peso total (kg)<input id="plateWeight" type="number" step="0.5" inputmode="decimal" oninput="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm" /></label>
+      <label class="block text-xs font-semibold text-slate-400">Peso total (kg)<input id="plateWeight" type="text" data-decimal step="0.5" inputmode="decimal" oninput="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm" /></label>
       <label class="block text-xs font-semibold text-slate-400">Barra<select id="plateBar" onchange="renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm"><option value="25">25 kg (squat bar)</option><option value="20" selected>20 kg (olímpica)</option><option value="15">15 kg</option><option value="10">10 kg</option></select></label>
       <label class="block text-xs font-semibold text-slate-400">Disco más grande de tu gimnasio<select id="plateMax" onchange="savePlateMax(this.value); renderPlates()" class="mt-1 w-full px-4 py-3 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white text-sm"><option value="20">20 kg</option><option value="25">25 kg</option></select></label>
       <p id="plateResult" class="text-sm font-extrabold text-[#10b981]"></p>
@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.4 · 28/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.5 · 29/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -632,7 +632,7 @@
       const boxes = parsePyramid(ex.reps).map((reps, i) => `<div class="w-24 space-y-1">
           <p class="text-[10px] font-bold uppercase opacity-75">Serie ${i + 1}</p>
           <label class="block text-[10px] font-bold opacity-75">Reps<input type="number" min="1" step="1" inputmode="numeric" value="${escapeHtml(reps)}" oninput="updatePyramidReps(${dIdx},${eIdx},${i},this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></label>
-          <label class="block text-[10px] font-bold opacity-75">Kg<input type="number" step="0.5" placeholder="kg" value="${escapeHtml(ex.pyramidWeights[i] ?? '')}" oninput="updatePyramidWeight(${dIdx},${eIdx},${i},this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></label>
+          <label class="block text-[10px] font-bold opacity-75">Kg<input type="text" data-decimal inputmode="decimal" step="0.5" placeholder="kg" value="${escapeHtml(ex.pyramidWeights[i] ?? '')}" oninput="updatePyramidWeight(${dIdx},${eIdx},${i},this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></label>
         </div>`).join('');
       return `<div class="w-full flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-bold uppercase opacity-75">Plantillas</span>${presets}</div>${boxes}`;
     }
@@ -1210,19 +1210,19 @@
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div class="rounded-xl p-2.5" style="background:#fff799; color:#1a1a1a;">
                 <label class="block text-[10px] font-extrabold uppercase opacity-75">1RM Squat</label>
-                <input type="number" step="0.5" value="${stu.squat_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','squat_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
+                <input type="text" data-decimal inputmode="decimal" step="0.5" value="${stu.squat_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','squat_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
               </div>
               <div class="rounded-xl p-2.5" style="background:#a4ce9a; color:#1a1a1a;">
                 <label class="block text-[10px] font-extrabold uppercase opacity-75">1RM Bench</label>
-                <input type="number" step="0.5" value="${stu.bench_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','bench_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
+                <input type="text" data-decimal inputmode="decimal" step="0.5" value="${stu.bench_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','bench_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
               </div>
               <div class="rounded-xl p-2.5" style="background:#e5927a; color:#1a1a1a;">
                 <label class="block text-[10px] font-extrabold uppercase opacity-75">1RM Deadlift</label>
-                <input type="number" step="0.5" value="${stu.deadlift_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','deadlift_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
+                <input type="text" data-decimal inputmode="decimal" step="0.5" value="${stu.deadlift_1rm ?? 0}" onchange="updateStudent1RM('${stu.id}','deadlift_1rm',this.value)" class="w-full mt-0.5 bg-white/75 rounded-lg px-2 py-1 text-sm font-bold text-[#1a1a1a] focus:outline-none" />
               </div>
               <div class="rounded-xl p-2.5 bg-[#0b0d10] border border-[#252c38]">
                 <label class="block text-[10px] font-bold uppercase text-slate-400">Redondeo</label>
-                <input type="number" step="0.5" value="${stu.rounding_step ?? 2.5}" onchange="updateStudent1RM('${stu.id}','rounding_step',this.value)" class="w-full mt-0.5 bg-[#1a2029] rounded-lg px-2 py-1 text-sm font-bold text-white focus:outline-none" />
+                <input type="text" data-decimal inputmode="decimal" step="0.5" value="${stu.rounding_step ?? 2.5}" onchange="updateStudent1RM('${stu.id}','rounding_step',this.value)" class="w-full mt-0.5 bg-[#1a2029] rounded-lg px-2 py-1 text-sm font-bold text-white focus:outline-none" />
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
@@ -1353,10 +1353,10 @@
       const { stu, rmMap, roundingStep } = getEffectiveRmContext();
       document.getElementById('builderStudentMeta').innerHTML = stu?.id
         ? `<span class="text-slate-400 mr-1">Referencias:</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#fff799">Squat <input type="number" step="0.5" min="0" value="${rmMap.squat}" onchange="setDraftReferenceRm('squat',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#a4ce9a">Bench <input type="number" step="0.5" min="0" value="${rmMap.bench}" onchange="setDraftReferenceRm('bench',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#e5927a">Deadlift <input type="number" step="0.5" min="0" value="${rmMap.deadlift}" onchange="setDraftReferenceRm('deadlift',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
-           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-[#1a2029] text-slate-200 border border-[#252c38]">Red. <input type="number" step="0.5" min="0.5" value="${roundingStep}" onchange="setDraftRoundingStep(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-[#0b0d10] border border-[#334155] rounded px-1 text-right font-bold text-[#10b981] focus:outline-none" /> kg</span>`
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#fff799">Squat <input type="text" data-decimal inputmode="decimal" step="0.5" min="0" value="${rmMap.squat}" onchange="setDraftReferenceRm('squat',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#a4ce9a">Bench <input type="text" data-decimal inputmode="decimal" step="0.5" min="0" value="${rmMap.bench}" onchange="setDraftReferenceRm('bench',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[#1a1a1a]" style="background:#e5927a">Deadlift <input type="text" data-decimal inputmode="decimal" step="0.5" min="0" value="${rmMap.deadlift}" onchange="setDraftReferenceRm('deadlift',this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-16 bg-black/15 rounded px-1 text-right font-extrabold focus:outline-none" /> kg</span>
+           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-[#1a2029] text-slate-200 border border-[#252c38]">Red. <input type="text" data-decimal inputmode="decimal" step="0.5" min="0.5" value="${roundingStep}" onchange="setDraftRoundingStep(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="w-14 bg-[#0b0d10] border border-[#334155] rounded px-1 text-right font-bold text-[#10b981] focus:outline-none" /> kg</span>`
         : '<span class="text-slate-400">Seleccioná un alumno.</span>';
 
       renderBuilderDays();
@@ -1908,7 +1908,7 @@
           const backoff = ex.scheme === 'top_backdown'
             ? `<div><label class="${lbl}">Series back off</label><input type="number" min="0" value="${escapeHtml(ex.backdownSets)}" oninput="${set('backdownSets')}" class="${field}" /></div>
                <div><label class="${lbl}">Reps back off</label><input type="text" value="${escapeHtml(ex.backdownReps)}" oninput="${set('backdownReps')}" class="${field}" /></div>
-               <div><label class="${lbl}">Baja de carga %</label><input type="number" min="0" step="0.5" value="${escapeHtml(ex.backdownPct)}" oninput="${set('backdownPct')}" class="${field}" /></div>
+               <div><label class="${lbl}">Baja de carga %</label><input type="text" data-decimal inputmode="decimal" min="0" step="0.5" value="${escapeHtml(ex.backdownPct)}" oninput="${set('backdownPct')}" class="${field}" /></div>
                <div><label class="${lbl}">RPE back off</label><input type="text" value="${escapeHtml(ex.backdownRpe)}" oninput="${set('backdownRpe')}" class="${field}" /></div>`
             : '';
           const liftTypeHtml = isMain
@@ -1976,13 +1976,13 @@
                        <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label>
                        <div class="px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 bg-[#0b0d10] border border-[#252c38] text-white text-sm font-extrabold">
                          <div class="flex items-center gap-1">
-                           <input type="number" min="0" max="150" step="0.5" value="${escapeHtml(String(ex.percent ?? ''))}" oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)" class="w-16 bg-[#14181f] border border-[#334155] rounded-lg px-2 py-0.5 text-sm font-extrabold text-[#10b981] text-right focus:outline-none focus:border-[#10b981]" />
+                           <input type="text" data-decimal inputmode="decimal" min="0" max="150" step="0.5" value="${escapeHtml(String(ex.percent ?? ''))}" oninput="updateExercise(${dIdx},${eIdx},'percent',this.value)" class="w-16 bg-[#14181f] border border-[#334155] rounded-lg px-2 py-0.5 text-sm font-extrabold text-[#10b981] text-right focus:outline-none focus:border-[#10b981]" />
                            <span class="text-[#10b981]">%</span>
                          </div>
                          <span id="calc-weight-${dIdx}-${eIdx}" class="text-[#10b981]">${formatKg(calcWeight)}</span>
                        </div>
                      </div>`
-                  : `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso (kg)</label><input type="number" step="0.5" value="${ex.weight ?? ''}" oninput="updateExercise(${dIdx},${eIdx},'weight',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold ${inputCls}" /></div>
+                  : `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso (kg)</label><input type="text" data-decimal inputmode="decimal" step="0.5" value="${ex.weight ?? ''}" oninput="updateExercise(${dIdx},${eIdx},'weight',this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-bold ${inputCls}" /></div>
                      <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="updateExercise(${dIdx},${eIdx},'rpeTarget',this.value)" class="w-full px-2 py-2 rounded-xl text-sm font-bold text-center ${inputCls}" /></div>`}
                 <div class="${ex.mode === 'pyramid' ? 'lg:col-span-12' : 'lg:col-span-6'}"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Notas</label><input type="text" value="${escapeHtml(ex.notes || '')}" oninput="updateExercise(${dIdx},${eIdx},'notes',this.value)" class="w-full px-3 py-2 rounded-xl text-xs ${inputCls}" /></div>
               </div>
@@ -2281,7 +2281,7 @@
     function setActualRpe(exKey, val) { return changeLog(exKey, { actual_rpe: val === '' ? null : Number(val) }); }
     function toggleSkip(exKey) { skipOpen[exKey] = !skipOpen[exKey]; renderStudentView(); }
     function setSkip(exKey, reason) { skipOpen[exKey] = false; return changeLog(exKey, { skip_reason: reason }); }
-    function askDayFeeling(doneKey) { finishingDay = doneKey; renderStudentView(); }
+    function askDayFeeling(doneKey) { stopRest(); finishingDay = doneKey; renderStudentView(); }
     function setDayFeeling(doneKey, feeling) {
       finishingDay = feeling === null ? doneKey : null;
       return changeLog(doneKey, { feeling });
@@ -2381,12 +2381,22 @@
       document.getElementById('restBar').classList.add('hidden');
     }
 
-    // Ninguna casilla numérica acepta valores negativos. Corre antes que el guardado de cada casilla.
-    const isNumberBox = (el) => el instanceof HTMLInputElement && el.type === 'number';
+    // Ninguna casilla numérica acepta valores negativos. Las de decimales aceptan coma o punto.
+    // Corre antes que el guardado de cada casilla.
+    const isDecimalBox = (el) => el instanceof HTMLInputElement && el.hasAttribute('data-decimal');
+    const isNumberBox = (el) => isDecimalBox(el) || (el instanceof HTMLInputElement && el.type === 'number');
+    function cleanDecimal(text) {
+      const [whole, ...rest] = String(text).replace(/,/g, '.').replace(/[^\d.]/g, '').split('.');
+      return rest.length ? `${whole || '0'}.${rest.join('')}` : whole;
+    }
     document.addEventListener('keydown', (e) => { if (e.key === '-' && isNumberBox(e.target)) e.preventDefault(); }, true);
-    document.addEventListener('input', (e) => {
-      if (isNumberBox(e.target) && e.target.value.startsWith('-')) e.target.value = e.target.value.slice(1);
-    }, true);
+    ['input', 'change'].forEach((type) => document.addEventListener(type, (e) => {
+      const box = e.target;
+      if (isDecimalBox(box)) {
+        const clean = cleanDecimal(box.value);
+        if (clean !== box.value) box.value = clean;
+      } else if (isNumberBox(box) && box.value.startsWith('-')) box.value = box.value.slice(1);
+    }, true));
 
     // CALCULADORA DE DISCOS
     const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
@@ -2642,7 +2652,7 @@
         const pyramidHtml = isPyramid
           ? `<div class="pt-2 border-t border-[#252c38] space-y-1.5">${parsePyramid(ex.reps).map((reps, i) => `<div class="flex items-center justify-between gap-2 text-sm font-bold">
               <span class="text-slate-300">S${i + 1} · ${reps} reps${ex.pyramidWeights[i] ? `<span class="block text-[11px] text-[#10b981]">Indicado: ${escapeHtml(ex.pyramidWeights[i])} kg</span>` : ''}</span>
-              <span class="flex items-center gap-1.5"><input data-set="${exKey}" type="number" step="0.5" inputmode="decimal" placeholder="kg" aria-label="Peso de la serie ${i + 1}" ${readOnly ? 'disabled' : ''} value="${escapeHtml(setWeights[i] ?? '')}" oninput="onStudentSetWeightInput('${exKey}', ${i}, this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></span>
+              <span class="flex items-center gap-1.5"><input data-set="${exKey}" type="text" data-decimal step="0.5" inputmode="decimal" placeholder="kg" aria-label="Peso de la serie ${i + 1}" ${readOnly ? 'disabled' : ''} value="${escapeHtml(setWeights[i] ?? '')}" oninput="onStudentSetWeightInput('${exKey}', ${i}, this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></span>
             </div>`).join('')}</div>`
           : '';
         const warmupView = MAIN_LIFTS.includes(ex.category) && ex.warmup.trim()
@@ -2673,7 +2683,7 @@
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${ex.mode === 'percent' ? `Objetivo (${ex.percent}%)` : 'Peso usado'}</span>
                 ${ex.mode === 'percent'
                   ? `<span class="text-lg font-extrabold text-[#10b981]">${weightDisplay}</span>`
-                  : `<div class="flex items-center gap-1.5"><input id="ts_${exKey}" type="number" step="0.5" inputmode="decimal" placeholder="kg" ${readOnly ? 'disabled' : ''} value="${escapeHtml(loggedVal)}" oninput="onStudentTopSetInput('${exKey}', this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></div>`}
+                  : `<div class="flex items-center gap-1.5"><input id="ts_${exKey}" type="text" data-decimal step="0.5" inputmode="decimal" placeholder="kg" ${readOnly ? 'disabled' : ''} value="${escapeHtml(loggedVal)}" oninput="onStudentTopSetInput('${exKey}', this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-center text-sm font-extrabold focus:outline-none focus:border-[#10b981] disabled:opacity-60" /><span class="text-xs font-bold text-slate-400">kg</span></div>`}
               </div>`}
               ${backoffHtml}
               ${rpeHtml}
@@ -3040,7 +3050,7 @@
         ${(t.data.variants || []).map((v) => `<div class="rounded-2xl border border-[#252c38] p-3 space-y-2">
           <p class="text-xs font-bold text-slate-300">${escapeHtml(v.label)}</p>
           <select data-variant="${escapeHtml(v.key)}" class="${inputCls}">${v.options.map((o) => `<option ${o === v.default ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>
-          <input data-variant-max="${escapeHtml(v.key)}" type="number" step="0.5" inputmode="decimal" placeholder="1RM de ese ejercicio en kg (opcional)" class="${inputCls}" />
+          <input data-variant-max="${escapeHtml(v.key)}" type="text" data-decimal step="0.5" inputmode="decimal" placeholder="1RM de ese ejercicio en kg (opcional)" class="${inputCls}" />
         </div>`).join('')}
         <p class="text-xs text-slate-400">Si dejás un 1RM vacío, esos ejercicios quedan sin porcentaje, con una nota para que definas el peso. Las semanas se crean ocultas para el alumno.</p>
         <button id="tplCreateBtn" onclick="useTemplate('${id}')" class="${mainBtnCls} w-full">Crear las semanas</button>`);
