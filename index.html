@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.6 · 29/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.7 · 29/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -702,7 +702,8 @@
       const rawCat = (ex.category || ex.lift || 'accessory').toString().toLowerCase();
       const category = ['squat', 'bench', 'deadlift', 'accessory'].includes(rawCat) ? rawCat : 'accessory';
       const rawMode = (ex.mode || 'rpe').toString().toLowerCase();
-      const mode = ['rpe', 'percent', 'fixed', 'pyramid'].includes(rawMode) ? rawMode : 'rpe';
+      const mode = rawMode === 'backoff' && !MAIN_LIFTS.includes(category) ? 'fixed'
+        : ['rpe', 'percent', 'fixed', 'pyramid', 'backoff'].includes(rawMode) ? rawMode : 'rpe';
       const bdSetsNum = Number(ex.backdownSets) || 0;
       const rawScheme = (ex.scheme || '').toString().toLowerCase();
       const scheme = ['straight', 'top_backdown', 'ramp'].includes(rawScheme) ? rawScheme : (mode === 'rpe' && bdSetsNum > 0 ? 'top_backdown' : 'straight');
@@ -721,7 +722,7 @@
         reps: ex.reps ?? '',
         weight: ex.weight !== undefined && ex.weight !== null ? ex.weight : '',
         mode,
-        scheme: mode === 'pyramid' ? 'straight' : scheme,
+        scheme: mode === 'pyramid' || mode === 'backoff' ? 'straight' : scheme,
         rpeTarget: ex.rpeTarget ?? ex.rpe ?? '',
         refLift: MAIN_LIFTS.includes(category) ? category : (MAIN_LIFTS.includes(ex.refLift) ? ex.refLift : 'squat'),
         percent: Number.isFinite(pctNum) ? pctNum : 75,
@@ -1650,7 +1651,8 @@
             const dayNote = logMap.get(`${r.id}|note-${day.id}`)?.note || '';
             day.exercises.forEach((ex) => {
               const log = logMap.get(`${r.id}|${ex.id}`);
-              const load = ex.mode === 'percent' ? `${num(ex.percent)}% 1RM`
+              const load = ex.mode === 'backoff' ? [`top set -${num(ex.linkedDropPct || 10)}%`, ex.rpeTarget !== '' ? `RPE ${ex.rpeTarget}` : ''].filter(Boolean).join(' · ')
+                : ex.mode === 'percent' ? `${num(ex.percent)}% 1RM`
                 : ex.mode === 'pyramid' ? parsePyramid(ex.reps).map((_, i) => num(ex.pyramidWeights[i]) || '—').join(' / ') + ' kg'
                 : [ex.weight !== '' ? `${num(ex.weight)} kg` : '', ex.rpeTarget !== '' ? `RPE ${ex.rpeTarget}` : ''].filter(Boolean).join(' · ');
               const backoff = ex.scheme === 'top_backdown' && ex.backdownSets > 0
@@ -1738,7 +1740,7 @@
             ${day.exercises.map((ex) => {
               const log = getCoachLog(routine.id, ex.id);
               return `<div class="py-1.5 border-t border-[#252c38] text-xs">
-                <p class="text-slate-200 font-semibold">${escapeHtml(ex.name)} <span class="text-slate-500">— plan: ${escapeHtml(ex.sets)} × ${escapeHtml(ex.reps)}${ex.mode === 'percent' ? ` al ${escapeHtml(ex.percent)}%` : ex.mode === 'pyramid' ? ` (${escapeHtml(parsePyramid(ex.reps).map((_, i) => ex.pyramidWeights[i] || '—').join(' / '))} kg)` : ex.rpeTarget ? ` RPE ${escapeHtml(ex.rpeTarget)}` : ''}</span></p>
+                <p class="text-slate-200 font-semibold">${escapeHtml(ex.name)} <span class="text-slate-500">— plan: ${escapeHtml(ex.sets)} × ${escapeHtml(ex.reps)}${ex.mode === 'backoff' ? ` (top set −${escapeHtml(ex.linkedDropPct || 10)}%)` : ex.mode === 'percent' ? ` al ${escapeHtml(ex.percent)}%` : ex.mode === 'pyramid' ? ` (${escapeHtml(parsePyramid(ex.reps).map((_, i) => ex.pyramidWeights[i] || '—').join(' / '))} kg)` : ex.rpeTarget ? ` RPE ${escapeHtml(ex.rpeTarget)}` : ''}</span></p>
                 <p class="${log ? 'text-[#10b981]' : 'text-slate-500'}">${log ? escapeHtml(describeLog(log)) : 'Sin registro'}</p>
               </div>`;
             }).join('')}
@@ -1844,6 +1846,12 @@
       const ex = builderDraft?.days_json?.[dIdx]?.exercises?.[eIdx];
       if (!ex) return;
 
+      if (field === 'mode' && val === 'backoff') {
+        if (String(ex.linkedDropPct ?? '') === '') ex.linkedDropPct = String(ex.scheme === 'top_backdown' ? ex.backdownPct : linkedDrop(ex) ?? 10);
+        ex.scheme = 'straight';
+      }
+      if (field === 'category' && ex.mode === 'backoff' && !MAIN_LIFTS.includes(val)) ex.mode = 'fixed';
+
       // Si la pausa sigue siendo la predeterminada, acompaña al nombre y la categoría.
       const autoPause = ex.pause === defaultPause(ex);
       ex[field] = field === 'percent' ? (val === '' ? '' : Number(val)) : val;
@@ -1930,12 +1938,9 @@
           const swapHtml = ex.category === 'accessory' && selectedCoachRoutineId
             ? `<button type="button" data-swap="${dIdx}-${eIdx}" onclick="openSwap(${dIdx},${eIdx})" class="mt-3 px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#10b981] text-xs font-bold">⇄ Cambiar en las semanas siguientes</button>`
             : '';
-          const linkedHtml = isLinkedBackoff(ex)
-            ? `<div class="mt-3 max-w-[16rem]"><label class="${lbl}">Baja respecto del top set (%)</label><input data-linked="${dIdx}-${eIdx}" type="text" data-decimal inputmode="decimal" value="${escapeHtml(ex.linkedDropPct)}" placeholder="${linkedDrop(ex) ?? 'Ej: 10'}" oninput="${set('linkedDropPct')}" class="${field}" /></div>`
-            : '';
-          const extraRow = `${linkedHtml}${swapHtml}${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
+          const extraRow = `${swapHtml}${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
               ${liftTypeHtml}
-              <div class="${ex.mode === 'pyramid' ? 'hidden' : ''}"><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
+              <div class="${ex.mode === 'pyramid' || ex.mode === 'backoff' ? 'hidden' : ''}"><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
                 <option value="straight" ${ex.scheme !== 'top_backdown' ? 'selected' : ''}>Series planas</option>
                 <option value="top_backdown" ${ex.scheme === 'top_backdown' ? 'selected' : ''}>Top set + back off</option>
               </select></div>
@@ -1971,10 +1976,15 @@
                     <option value="percent" ${ex.mode === 'percent' ? 'selected' : ''}>%1RM</option>
                     <option value="fixed" ${ex.mode === 'fixed' ? 'selected' : ''}>Carga fija</option>
                     <option value="pyramid" ${ex.mode === 'pyramid' ? 'selected' : ''}>Pirámide</option>
+                    ${isMain ? `<option value="backoff" ${ex.mode === 'backoff' ? 'selected' : ''}>Back off (del top set)</option>` : ''}
                   </select>
                 </div>
                 ${ex.mode === 'pyramid'
                   ? `<div id="pyr-${dIdx}-${eIdx}" class="lg:col-span-9 flex flex-wrap gap-2">${pyramidBoxesHtml(dIdx, eIdx, ex, inputCls)}</div>`
+                  : ex.mode === 'backoff'
+                  ? `<div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Baja %</label><input data-linked="${dIdx}-${eIdx}" type="text" data-decimal inputmode="decimal" value="${escapeHtml(ex.linkedDropPct)}" oninput="${set('linkedDropPct')}" class="${field}" /></div>
+                     <div class="lg:col-span-1"><label class="block text-[10px] font-bold uppercase opacity-75 mb-1">RPE</label><input type="text" value="${escapeHtml(ex.rpeTarget ?? '')}" oninput="${set('rpeTarget')}" class="${field}" /></div>
+                     <p class="lg:col-span-12 text-xs font-bold">${topSetFor(day.exercises, eIdx) ? `🔗 Toma el peso de: ${escapeHtml([topSetFor(day.exercises, eIdx).code, topSetFor(day.exercises, eIdx).name].filter(Boolean).join(' · '))}` : '⚠ Poné arriba de este, en el mismo día, el top set de ese levantamiento.'}</p>`
                   : ex.mode === 'percent'
                   ? `<div class="lg:col-span-3">
                        <label class="block text-[10px] font-bold uppercase opacity-75 mb-1">Peso %1RM</label>
@@ -2157,7 +2167,7 @@
       logQueues[key] = (logQueues[key] || Promise.resolve()).then(async () => {
         const values = { top_set_weight: row.top_set_weight, completed_sets: row.completed_sets, logged_at: new Date().toISOString() };
         if (row.note !== undefined) values.note = row.note;
-        if (Array.isArray(row.set_weights)) values.set_weights = row.set_weights;
+        if (row.set_weights !== undefined) values.set_weights = row.set_weights;
         ['actual_rpe', 'skip_reason', 'feeling'].forEach((k) => { if (row[k] !== undefined) values[k] = row[k]; });
         try {
           if (row.id) {
@@ -2225,39 +2235,68 @@
 
     // ── Back off cargado como ejercicio aparte: su peso sale del top set de la tarjeta anterior ──
     function isLinkedBackoff(ex) {
-      return MAIN_LIFTS.includes(ex.category) && ex.scheme !== 'top_backdown' && ex.mode !== 'pyramid'
-        && /back[\s-]?(down|off)|%\s*(del?\s+)?top/i.test(ex.name || '');
+      if (!MAIN_LIFTS.includes(ex.category)) return false;
+      if (ex.mode === 'backoff') return true;
+      // Rutinas anteriores: un ejercicio llamado "Backdown" que ya tiene su porcentaje.
+      return ex.scheme !== 'top_backdown' && ex.mode !== 'pyramid'
+        && /back[\s-]?(down|off)|%\s*(del?\s+)?top/i.test(ex.name || '') && linkedDrop(ex) !== null;
     }
     function linkedDrop(ex) {
-      if (String(ex.linkedDropPct) !== '') return Number(ex.linkedDropPct);
+      if (String(ex.linkedDropPct ?? '') !== '') return Number(ex.linkedDropPct);
       const text = `${ex.name} ${ex.notes}`;
       const found = text.match(/(?:-|−|menos\s+(?:un\s+)?|baj[aáe]r?\s+(?:un\s+)?|rest[aá]r?\s+(?:un\s+)?)(\d+(?:[.,]\d+)?)\s*%/i)
         || text.match(/(\d+(?:[.,]\d+)?)\s*%\s*menos/i);
       return found ? Number(found[1].replace(',', '.')) : null;
     }
+    // El top set es el ejercicio más cercano hacia arriba, del mismo levantamiento, que no sea back off.
     function topSetFor(exercises, index) {
       for (let i = index - 1; i >= 0; i--) {
         if (exercises[i].category === exercises[index].category && !isLinkedBackoff(exercises[i])) return exercises[i];
       }
       return null;
     }
-    function linkedHintText(exercises, index) {
-      const ex = exercises[index];
-      const pct = linkedDrop(ex);
+    function backoffWeight(exercises, index) {
+      const pct = linkedDrop(exercises[index]) ?? 10;
       const top = topSetFor(exercises, index);
-      if (pct === null || !(pct >= 0 && pct < 100) || !top) return '';
+      if (!top || !(pct >= 0 && pct < 100)) return 0;
       const step = currentProfile.rounding_step || 2.5;
       let weight = Number(studentLogsMap[top.id]?.top_set_weight) || 0;
       if (!weight && top.mode === 'percent') weight = roundMult((getStudentRmMap(currentProfile)[inferRefLift(top)] || 0) * ((Number(top.percent) || 0) / 100), step);
       if (!weight) weight = Number(top.weight) || 0;
-      const label = `Según el top set (−${String(pct).replace('.', ',')}%)`;
-      return weight > 0 ? `${label}: ≈ ${formatKg(roundMult(weight * (1 - pct / 100), step))}` : `${label}: anotá primero el peso del top set`;
+      return weight > 0 ? roundMult(weight * (1 - pct / 100), step) : 0;
     }
+    const manualWeight = (log) => (Array.isArray(log?.set_weights) && log.set_weights[0] !== null && log.set_weights[0] !== undefined ? log.set_weights[0] : null);
+    const otherWeightOpen = {};
+    function openOtherWeight(exKey) { otherWeightOpen[exKey] = true; renderStudentView(); document.getElementById(`ts_${exKey}`)?.focus(); }
+    function dayExercises() { return normalizeDays(studentRoutine.days_json)[activeStudentDayIndex]?.exercises || []; }
+    function saveSoon(row) {
+      const key = `${row.routine_id}|${row.exercise_key}`;
+      clearTimeout(logTimers[key]?.id);
+      const run = () => { delete logTimers[key]; queueLogSave(row); };
+      logTimers[key] = { run, id: setTimeout(run, 450) };
+    }
+    // El alumno levantó otra cosa que lo calculado. Vacío = volver al cálculo automático.
+    function onBackoffManual(exKey, val) {
+      if (isStudentReadOnly()) return;
+      const row = getStudentLog(studentRoutine.id, exKey);
+      const exercises = dayExercises();
+      row.set_weights = val === '' ? null : [Number(val)];
+      row.top_set_weight = val === '' ? backoffWeight(exercises, exercises.findIndex((e) => e.id === exKey)) || null : Number(val);
+      saveSoon(row);
+    }
+    // Cambió el top set: actualiza lo que se ve y lo que queda registrado en cada back off.
     function refreshLinkedHints() {
-      const exercises = normalizeDays(studentRoutine.days_json)[activeStudentDayIndex]?.exercises || [];
+      const exercises = dayExercises();
       exercises.forEach((ex, i) => {
+        if (!isLinkedBackoff(ex)) return;
+        const weight = backoffWeight(exercises, i);
         const el = document.getElementById(`lk_${ex.id}`);
-        if (el) el.textContent = linkedHintText(exercises, i);
+        if (el) el.textContent = weight ? `≈ ${formatKg(weight)}` : 'Anotá el top set';
+        const log = studentLogsMap[ex.id];
+        if (log && manualWeight(log) === null && (log.completed_sets || []).some(Boolean)) {
+          log.top_set_weight = weight || null;
+          saveSoon(log);
+        }
       });
     }
 
@@ -2276,6 +2315,9 @@
       while (arr.length < totalCount) arr.push(false);
       arr[idx] = !arr[idx];
       row.completed_sets = arr;
+      const exercises = dayExercises();
+      const linkedIndex = exercises.findIndex((e) => e.id === exKey && isLinkedBackoff(e));
+      if (linkedIndex >= 0 && manualWeight(row) === null) row.top_set_weight = backoffWeight(exercises, linkedIndex) || null;
       renderStudentView();
       if (arr[idx]) {
         const ex = normalizeDays(studentRoutine.days_json).flatMap((d) => d.exercises).find((e) => e.id === exKey);
@@ -2449,6 +2491,9 @@
       const step = currentProfile.rounding_step || 2.5;
       let weight = Number(studentLogsMap[exKey]?.top_set_weight) || Number(ex.weight) || '';
       if (ex.mode === 'percent') weight = roundMult((getStudentRmMap(currentProfile)[inferRefLift(ex)] || 0) * ((Number(ex.percent) || 0) / 100), step) || '';
+      const exercises = dayExercises();
+      const linkedIndex = exercises.findIndex((e) => e.id === exKey && isLinkedBackoff(e));
+      if (linkedIndex >= 0) weight = manualWeight(studentLogsMap[exKey]) ?? (backoffWeight(exercises, linkedIndex) || '');
       document.getElementById('plateWeight').value = weight;
       // Cada teléfono recuerda el gimnasio de su dueño.
       let max = '20';
@@ -2716,12 +2761,22 @@
             <div class="mt-3 p-3.5 rounded-2xl bg-[#0b0d10] border border-[#252c38] text-white space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="text-xs font-bold text-slate-200">${escapeHtml(ex.sets)} series × ${escapeHtml(ex.reps)} reps</div>
-                ${ex.mode === 'rpe' && ex.rpeTarget && ex.rpeTarget !== '-' ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#1a2029] text-[#facc15]">RPE ${escapeHtml(ex.rpeTarget)}</span>` : ''}
+                ${(ex.mode === 'rpe' || ex.mode === 'backoff') && ex.rpeTarget && ex.rpeTarget !== '-' ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#1a2029] text-[#facc15]">RPE ${escapeHtml(ex.rpeTarget)}</span>` : ''}
               </div>
               ${ex.pause ? `<p class="text-xs font-bold text-slate-300">⏱ Pausa: ${escapeHtml(ex.pause)}</p>` : ''}
               ${lastHtml}
               ${pyramidHtml}
-              ${isPyramid ? '' : `
+              ${isLinkedBackoff(ex) ? `
+              <div class="pt-2 border-t border-[#252c38] space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Back off (top set −${String(linkedDrop(ex) ?? 10).replace('.', ',')}%)</span>
+                  <span id="lk_${exKey}" class="text-lg font-extrabold text-[#10b981] whitespace-nowrap">${backoffWeight(day.exercises, eIdx) ? `≈ ${formatKg(backoffWeight(day.exercises, eIdx))}` : 'Anotá el top set'}</span>
+                </div>
+                ${manualWeight(log) !== null || otherWeightOpen[exKey]
+                  ? `<label class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-400">Usé este peso
+                       <span class="flex items-center gap-1.5"><input id="ts_${exKey}" type="text" data-decimal inputmode="decimal" ${readOnly ? 'disabled' : ''} value="${escapeHtml(manualWeight(log) ?? '')}" oninput="onBackoffManual('${exKey}', this.value)" class="w-24 px-3 py-1.5 rounded-xl bg-[#1a2029] border border-[#2f3848] text-white text-sm font-extrabold text-center" /> kg</span></label>`
+                  : readOnly ? '' : `<button onclick="openOtherWeight('${exKey}')" class="text-[11px] font-semibold underline text-slate-400">Usé otro peso</button>`}
+              </div>` : isPyramid ? '' : `
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${ex.mode === 'percent' ? `Objetivo (${ex.percent}%)` : 'Peso usado'}</span>
                 ${ex.mode === 'percent'
@@ -2731,7 +2786,6 @@
               ${backoffHtml}
               ${rpeHtml}
             </div>
-            ${isLinkedBackoff(ex) && linkedHintText(day.exercises, eIdx) ? `<p id="lk_${exKey}" class="mt-2 px-3 py-2 rounded-xl bg-[#0b0d10] text-[#10b981] text-sm font-extrabold">${escapeHtml(linkedHintText(day.exercises, eIdx))}</p>` : ''}
             <div class="mt-3 flex flex-wrap gap-2">${checksHtml}</div>
             ${skipHtml}
           </div>
