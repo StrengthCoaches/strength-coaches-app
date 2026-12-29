@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.5 · 29/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.6 · 29/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -729,6 +729,7 @@
         backdownSets: bdSetsNum,
         backdownReps: ex.backdownReps ?? '',
         backdownRpe: ex.backdownRpe ?? '',
+        linkedDropPct: String(ex.linkedDropPct ?? ''),
         notes: ex.notes ?? ex.warmup_notes ?? '',
         pause: String(ex.pause ?? defaultPause({ name: ex.name, category })),
         youtube_url: ex.youtube_url ?? ex.video_url ?? '',
@@ -1929,7 +1930,10 @@
           const swapHtml = ex.category === 'accessory' && selectedCoachRoutineId
             ? `<button type="button" data-swap="${dIdx}-${eIdx}" onclick="openSwap(${dIdx},${eIdx})" class="mt-3 px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#10b981] text-xs font-bold">⇄ Cambiar en las semanas siguientes</button>`
             : '';
-          const extraRow = `${swapHtml}${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
+          const linkedHtml = isLinkedBackoff(ex)
+            ? `<div class="mt-3 max-w-[16rem]"><label class="${lbl}">Baja respecto del top set (%)</label><input data-linked="${dIdx}-${eIdx}" type="text" data-decimal inputmode="decimal" value="${escapeHtml(ex.linkedDropPct)}" placeholder="${linkedDrop(ex) ?? 'Ej: 10'}" oninput="${set('linkedDropPct')}" class="${field}" /></div>`
+            : '';
+          const extraRow = `${linkedHtml}${swapHtml}${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
               ${liftTypeHtml}
               <div class="${ex.mode === 'pyramid' ? 'hidden' : ''}"><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
                 <option value="straight" ${ex.scheme !== 'top_backdown' ? 'selected' : ''}>Series planas</option>
@@ -2219,7 +2223,46 @@
       logTimers[key] = { run, id: setTimeout(run, 800) };
     }
 
+    // ── Back off cargado como ejercicio aparte: su peso sale del top set de la tarjeta anterior ──
+    function isLinkedBackoff(ex) {
+      return MAIN_LIFTS.includes(ex.category) && ex.scheme !== 'top_backdown' && ex.mode !== 'pyramid'
+        && /back[\s-]?(down|off)|%\s*(del?\s+)?top/i.test(ex.name || '');
+    }
+    function linkedDrop(ex) {
+      if (String(ex.linkedDropPct) !== '') return Number(ex.linkedDropPct);
+      const text = `${ex.name} ${ex.notes}`;
+      const found = text.match(/(?:-|−|menos\s+(?:un\s+)?|baj[aáe]r?\s+(?:un\s+)?|rest[aá]r?\s+(?:un\s+)?)(\d+(?:[.,]\d+)?)\s*%/i)
+        || text.match(/(\d+(?:[.,]\d+)?)\s*%\s*menos/i);
+      return found ? Number(found[1].replace(',', '.')) : null;
+    }
+    function topSetFor(exercises, index) {
+      for (let i = index - 1; i >= 0; i--) {
+        if (exercises[i].category === exercises[index].category && !isLinkedBackoff(exercises[i])) return exercises[i];
+      }
+      return null;
+    }
+    function linkedHintText(exercises, index) {
+      const ex = exercises[index];
+      const pct = linkedDrop(ex);
+      const top = topSetFor(exercises, index);
+      if (pct === null || !(pct >= 0 && pct < 100) || !top) return '';
+      const step = currentProfile.rounding_step || 2.5;
+      let weight = Number(studentLogsMap[top.id]?.top_set_weight) || 0;
+      if (!weight && top.mode === 'percent') weight = roundMult((getStudentRmMap(currentProfile)[inferRefLift(top)] || 0) * ((Number(top.percent) || 0) / 100), step);
+      if (!weight) weight = Number(top.weight) || 0;
+      const label = `Según el top set (−${String(pct).replace('.', ',')}%)`;
+      return weight > 0 ? `${label}: ≈ ${formatKg(roundMult(weight * (1 - pct / 100), step))}` : `${label}: anotá primero el peso del top set`;
+    }
+    function refreshLinkedHints() {
+      const exercises = normalizeDays(studentRoutine.days_json)[activeStudentDayIndex]?.exercises || [];
+      exercises.forEach((ex, i) => {
+        const el = document.getElementById(`lk_${ex.id}`);
+        if (el) el.textContent = linkedHintText(exercises, i);
+      });
+    }
+
     function updateBackoffHint(exKey, topWeight) {
+      refreshLinkedHints();
       const el = document.getElementById(`bd_${exKey}`);
       if (!el) return;
       const step = currentProfile.rounding_step || 2.5;
@@ -2688,6 +2731,7 @@
               ${backoffHtml}
               ${rpeHtml}
             </div>
+            ${isLinkedBackoff(ex) && linkedHintText(day.exercises, eIdx) ? `<p id="lk_${exKey}" class="mt-2 px-3 py-2 rounded-xl bg-[#0b0d10] text-[#10b981] text-sm font-extrabold">${escapeHtml(linkedHintText(day.exercises, eIdx))}</p>` : ''}
             <div class="mt-3 flex flex-wrap gap-2">${checksHtml}</div>
             ${skipHtml}
           </div>
