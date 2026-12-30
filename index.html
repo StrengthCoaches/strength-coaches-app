@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.12 · 30/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.13 · 30/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -456,6 +456,7 @@
             <p id="previewText" class="text-xs font-bold text-sky-100"></p>
             <button id="closePreviewBtn" onclick="closePreview()" class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-white text-[#0b0d10] text-xs font-extrabold">✕ Volver</button>
           </div>
+        <div id="netBar" class="hidden"></div>
           <div id="studentRoutineContent" class="space-y-4"></div>
           <footer class="pt-6 pb-8 flex flex-col items-center justify-center gap-2.5 text-center border-t border-[#1d2330]">
             <div class="flex items-center gap-3">
@@ -796,19 +797,193 @@
       document.getElementById('appShell').classList.toggle('hidden', screenId !== 'app');
     }
 
-    async function initAuth() {
-      showScreen('loading');
+    // MODO SIN INTERNET (alumno). El celular guarda una copia de la rutina y, antes de enviar nada,
+    // anota cada registro como "pendiente": así no se pierde aunque se cierre la app.
+    const SNAP_KEY = 'sc-offline-v1';
+    const PENDING_KEY = 'sc-pending-v1';
+    const PENDING_WEEK_KEY = 'sc-pending-week-v1';
+    let offline = false;
+
+    function readStore(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+    function writeStore(key, value) {
       try {
-        const { data: { session }, error } = await sb.auth.getSession();
-        if (error) throw error;
-        if (session?.user) await loadUserAndRoute(session.user);
-        else showScreen('login');
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(value));
+      } catch (err) { console.warn('No se pudo guardar en el celular:', err); }
+    }
+    const readSnapshot = () => readStore(SNAP_KEY);
+    function updateSnapshot(changes) { writeStore(SNAP_KEY, { ...(readSnapshot() || {}), ...changes }); }
+    const myPending = () => Object.entries(readStore(PENDING_KEY) || {}).filter(([, item]) => item.userId === currentUser?.id);
+    const myPendingWeek = () => { const p = readStore(PENDING_WEEK_KEY); return p && p.userId === currentUser?.id ? p : null; };
+    const sameLog = (a, b) => a.routine_id === b.routine_id && a.exercise_key === b.exercise_key;
+
+    // Los registros que todavía no se enviaron mandan sobre lo que venga del servidor.
+    function withPending(logs) {
+      const out = [...logs];
+      myPending().forEach(([, item]) => {
+        const i = out.findIndex((l) => sameLog(l, item));
+        const row = { ...(out[i] || {}), routine_id: item.routine_id, student_id: item.userId, exercise_key: item.exercise_key, ...item.values };
+        if (i < 0) out.push(row); else out[i] = row;
+      });
+      return out;
+    }
+
+    function storePending(key, row, values) {
+      const all = readStore(PENDING_KEY) || {};
+      all[key] = { userId: row.student_id, routine_id: row.routine_id, exercise_key: row.exercise_key, id: row.id, values, stamp: `${Date.now()}-${Math.random()}` };
+      writeStore(PENDING_KEY, all);
+      const snap = readSnapshot();
+      if (!snap || snap.userId !== row.student_id) return;
+      const logs = snap.logs || [];
+      const i = logs.findIndex((l) => sameLog(l, row));
+      const saved = { ...(logs[i] || {}), id: row.id, routine_id: row.routine_id, student_id: row.student_id, exercise_key: row.exercise_key, ...values };
+      if (i < 0) logs.push(saved); else logs[i] = saved;
+      updateSnapshot({ logs });
+    }
+
+    async function sendPending(key, row) {
+      const item = (readStore(PENDING_KEY) || {})[key];
+      if (!item || item.userId !== currentUser?.id || offline) return;
+      try {
+        let id = row?.id || item.id;
+        if (id) {
+          const { data, error } = await sb.from('workout_logs').update(item.values).eq('id', id).select('id');
+          if (error) throw error;
+          if (!data?.length) id = null;
+        }
+        if (!id) {
+          // Puede que ya exista (por ejemplo, se envió justo cuando se cortaba la señal).
+          const found = await sb.from('workout_logs').select('id').eq('routine_id', item.routine_id).eq('student_id', item.userId).eq('exercise_key', item.exercise_key);
+          if (found.error) throw found.error;
+          id = found.data?.[0]?.id;
+          const result = id
+            ? await sb.from('workout_logs').update(item.values).eq('id', id).select('id')
+            : await sb.from('workout_logs').insert({ routine_id: item.routine_id, student_id: item.userId, exercise_key: item.exercise_key, ...item.values }).select().single();
+          if (result.error) throw result.error;
+          if (!id) id = result.data.id;
+          else if (!result.data?.length) throw new Error('No se guardó');
+        }
+        if (row) row.id = id;
+        const all = readStore(PENDING_KEY) || {};
+        if (all[key]?.stamp === item.stamp) delete all[key];
+        else if (all[key]) all[key].id = id;
+        writeStore(PENDING_KEY, all);
       } catch (err) {
         console.error(err);
-        showScreen('login');
+        const all = readStore(PENDING_KEY) || {};
+        if (err?.code === '23503') { delete all[key]; writeStore(PENDING_KEY, all); } // la semana ya no existe
+        else showToast('Guardado en el celular. Se envía cuando vuelva la señal');
+      }
+      renderNetBar();
+    }
+
+    async function syncPending() {
+      if (offline || !currentUser) return;
+      const week = myPendingWeek();
+      if (week) {
+        try { await setWeekChoice(week.userId, week.routineId); } catch (err) { console.error(err); }
+      }
+      for (const [key] of myPending()) {
+        logQueues[key] = (logQueues[key] || Promise.resolve()).then(() => sendPending(key));
+        await logQueues[key];
+      }
+    }
+
+    async function serverReachable() {
+      if (!navigator.onLine) return false;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_ANON_KEY }, cache: 'no-store', signal: controller.signal });
+        return res.status < 500;
+      } catch { return false; }
+      finally { clearTimeout(timer); }
+    }
+
+    function renderNetBar() {
+      const bar = document.getElementById('netBar');
+      const snap = readSnapshot();
+      const count = myPending().length + (myPendingWeek() ? 1 : 0);
+      const mine = !preview && currentProfile?.role === 'student' && snap?.userId === currentUser?.id;
+      bar.classList.toggle('hidden', !mine);
+      if (!mine) return;
+      const when = snap.savedAt ? new Date(snap.savedAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      const waiting = count ? ` · ${count} ${count === 1 ? 'registro' : 'registros'} por enviar` : '';
+      const tone = offline || count ? 'bg-amber-500/10 border-amber-500/40 text-amber-200' : 'bg-[#14181f] border-[#252c38] text-slate-400';
+      bar.className = `rounded-xl border px-3 py-2 mb-3 text-xs font-semibold ${tone}`;
+      bar.textContent = offline ? `📴 Sin señal: usás la copia del ${when}. Podés anotar igual${waiting}`
+        : count ? `⏳ Enviando${waiting}` : appSaved ? `✔ Lista para usar sin señal · copia del ${when}` : 'Preparando la copia para usar sin señal...';
+    }
+
+    let appSaved = false; // la app en sí (no solo la rutina) ya está guardada
+    async function checkAppSaved() {
+      try {
+        const urls = ['/', 'https://cdn.tailwindcss.com', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
+        appSaved = !!navigator.serviceWorker?.controller && (await Promise.all(urls.map((u) => caches.match(u, { ignoreVary: true })))).every(Boolean);
+      } catch { appSaved = false; }
+      renderNetBar();
+    }
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => setTimeout(checkAppSaved, 1000)).catch((err) => console.warn(err));
+      navigator.serviceWorker.addEventListener('controllerchange', checkAppSaved);
+    }
+
+    async function startOffline(snap) {
+      offline = true;
+      currentUser = { id: snap.userId };
+      currentProfile = snap.profile;
+      document.getElementById('headerUserSubtitle').textContent = `${snap.profile.full_name} · Alumno`;
+      document.getElementById('coachView').classList.add('hidden');
+      document.getElementById('studentView').classList.remove('hidden');
+      showScreen('app');
+      await loadStudentData();
+      checkAppSaved();
+    }
+
+    let reconnecting = false;
+    async function reconnect() {
+      if (reconnecting || !currentUser || preview || currentProfile?.role !== 'student') return;
+      if (!offline && !myPending().length && !myPendingWeek()) return;
+      reconnecting = true;
+      try {
+        if (!await serverReachable()) return;
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session) {
+          if (offline && navigator.onLine) showToast('Volvé a iniciar sesión para enviar lo anotado', true);
+          offline = false;
+          return showScreen('login');
+        }
+        const wasOffline = offline;
+        offline = false;
+        await syncPending();
+        if (wasOffline && document.activeElement?.tagName !== 'INPUT') await loadStudentData();
+        renderNetBar();
+      } catch (err) { console.warn(err); }
+      finally { reconnecting = false; }
+    }
+    window.addEventListener('online', reconnect);
+    window.addEventListener('offline', () => { if (currentProfile?.role === 'student') { offline = true; renderNetBar(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reconnect(); });
+    setInterval(reconnect, 30000);
+
+    async function initAuth() {
+      showScreen('loading');
+      const snap = readSnapshot();
+      try {
+        if (snap?.profile && !await serverReachable()) await startOffline(snap);
+        else {
+          const { data: { session }, error } = await sb.auth.getSession();
+          if (error) throw error;
+          if (session?.user) await loadUserAndRoute(session.user);
+          else showScreen('login');
+        }
+      } catch (err) {
+        console.error(err);
+        if (snap?.profile) await startOffline(snap);
+        else showScreen('login');
       }
       sb.auth.onAuthStateChange(async (event) => {
-        if (event === 'SIGNED_OUT') {
+        if (event === 'SIGNED_OUT' && !offline) {
           closePreview();
           currentUser = null; currentProfile = null;
           coachStudents = []; coachRoutines = []; coachLogs = [];
@@ -849,7 +1024,10 @@
 
     async function handleSignOut() {
       if (!canLeaveDraft()) return;
+      const student = currentProfile?.role === 'student';
+      if (student && (offline || !navigator.onLine)) return showToast('Sin señal no conviene salir: no podrías volver a entrar', true);
       await flushPendingLogs();
+      if (student) writeStore(SNAP_KEY, null);
       stopRest();
       await sb.auth.signOut();
       showToast('Sesión cerrada');
@@ -857,6 +1035,7 @@
 
     async function loadUserAndRoute(user) {
       currentUser = user;
+      offline = false;
       try {
         const { data: profile, error } = await sb.from('profiles').select('*').eq('id', user.id).single();
         if (error && error.code !== 'PGRST116') throw new Error(`No se pudo leer tu perfil: ${error.message}`);
@@ -876,6 +1055,8 @@
         }
       } catch (err) {
         console.error(err);
+        const snap = readSnapshot();
+        if (snap?.userId === user.id && !await serverReachable()) return startOffline(snap);
         showScreen('login');
         const errBox = document.getElementById('loginError');
         errBox.textContent = err.message || 'Error al cargar perfil.';
@@ -1027,6 +1208,23 @@
       if (publishLabel && autoWeeks) publishLabel.textContent = 'Publicar (el alumno la ve)';
     }
     async function setWeekChoice(studentId, routineId) {
+      const student = currentProfile?.role === 'student';
+      const keepForLater = () => {
+        writeStore(PENDING_WEEK_KEY, { userId: studentId, routineId });
+        if (routineId) weekChoices[studentId] = { student_id: studentId, routine_id: String(routineId), chosen_on: todayISO() };
+        else delete weekChoices[studentId];
+        updateSnapshot({ weekChoices });
+        renderNetBar();
+      };
+      if (student && offline) return keepForLater();
+      try { await sendWeekChoice(studentId, routineId); }
+      catch (err) {
+        if (student && !await serverReachable()) return keepForLater();
+        throw err;
+      }
+      if (student) { writeStore(PENDING_WEEK_KEY, null); updateSnapshot({ weekChoices }); }
+    }
+    async function sendWeekChoice(studentId, routineId) {
       const del = await sb.from('week_choice').delete().eq('student_id', studentId);
       if (del.error) throw del.error;
       delete weekChoices[studentId];
@@ -2251,11 +2449,24 @@
       const container = document.getElementById('studentRoutineContent');
       container.innerHTML = '<div class="flex justify-center py-12"><div class="spinner"></div></div>';
       try {
-        const { data: routines, error } = await sb.from('routines').select('*').eq('student_id', currentUser.id).order('start_date', { ascending: true }).order('created_at', { ascending: true });
-        if (error) throw error;
-        studentRoutines = (routines || []).filter((r) => r.is_published !== false);
-        await loadWeekChoices(currentUser.id);
-        await loadExtras(currentUser.id);
+        if (offline) {
+          const snap = readSnapshot();
+          studentRoutines = snap.routines || [];
+          ({ weekChoices = {}, warmups = [], warmupChoices = {} } = snap);
+          autoWeeks = snap.autoWeeks !== false;
+          hasExtras = !!snap.hasExtras;
+          templates = [];
+        } else {
+          await syncPending();
+          const { data: routines, error } = await sb.from('routines').select('*').eq('student_id', currentUser.id).order('start_date', { ascending: true }).order('created_at', { ascending: true });
+          if (error) throw error;
+          studentRoutines = (routines || []).filter((r) => r.is_published !== false);
+          await loadWeekChoices(currentUser.id);
+          await loadExtras(currentUser.id);
+          const previous = readSnapshot()?.userId === currentUser.id ? readSnapshot() : {};
+          writeStore(SNAP_KEY, { ...previous, userId: currentUser.id, profile: currentProfile, routines: structuredClone(studentRoutines), weekChoices, autoWeeks, warmups, warmupChoices, hasExtras, savedAt: new Date().toISOString() });
+          navigator.storage?.persist?.().catch(() => {});
+        }
         markCurrentWeek(studentRoutines, currentUser.id);
         studentHistory = studentRoutines;
         const now = studentHistory.find((r) => r.is_active) || studentHistory[studentHistory.length - 1];
@@ -2271,6 +2482,8 @@
         }
       } catch (err) {
         console.error(err);
+        const snap = readSnapshot();
+        if (!offline && snap?.userId === currentUser.id) { offline = true; return loadStudentData(); }
         container.innerHTML = `<div class="bg-[#14181f] border border-rose-500/30 rounded-3xl p-6 text-center text-rose-300 text-sm">No se pudo cargar tu rutina.</div>`;
       }
     }
@@ -2283,14 +2496,24 @@
       const routine = studentRoutines[idx];
       await flushPendingLogs();
       let logs;
+      const snap = readSnapshot();
+      const copy = snap?.userId === currentUser.id ? snap.logs : undefined;
       try {
         // Todos los registros del alumno: hacen falta para "La vez pasada".
-        logs = await fetchAllRows(() => sb.from('workout_logs').select('*').eq('student_id', currentUser.id));
+        if (offline) logs = copy || [];
+        else {
+          logs = await fetchAllRows(() => sb.from('workout_logs').select('*').eq('student_id', currentUser.id));
+          logs = withPending(logs);
+          updateSnapshot({ logs });
+        }
       } catch (error) {
         console.error(error);
-        showToast('No se pudo cargar la semana', true);
-        if (!studentRoutine) throw error;
-        return;
+        if (copy) logs = withPending(copy);
+        else {
+          showToast('No se pudo cargar la semana', true);
+          if (!studentRoutine) throw error;
+          return;
+        }
       }
       if (request !== weekRequest) return;
       logs.sort((a, b) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')));
@@ -2303,6 +2526,7 @@
       studentRoutine = routine;
       if (resetDay) activeStudentDayIndex = 0;
       renderStudentView();
+      renderNetBar();
     }
 
     function stepStudentWeek(delta) {
@@ -2345,24 +2569,18 @@
     function queueLogSave(row) {
       if (row.preview) return Promise.resolve(); // la vista del entrenador nunca guarda nada
       const key = `${row.routine_id}|${row.exercise_key}`;
-      logQueues[key] = (logQueues[key] || Promise.resolve()).then(async () => {
+      // Primero queda anotado en el celular (ya mismo); después se intenta enviar.
+      const snapshotValues = () => {
         const values = { top_set_weight: row.top_set_weight, completed_sets: row.completed_sets, logged_at: new Date().toISOString() };
         if (row.note !== undefined) values.note = row.note;
         if (row.set_weights !== undefined) values.set_weights = row.set_weights;
         ['actual_rpe', 'skip_reason', 'feeling'].forEach((k) => { if (row[k] !== undefined) values[k] = row[k]; });
-        try {
-          if (row.id) {
-            const { error } = await sb.from('workout_logs').update(values).eq('id', row.id);
-            if (error) throw error;
-          } else {
-            const { data, error } = await sb.from('workout_logs').insert({ routine_id: row.routine_id, student_id: row.student_id, exercise_key: row.exercise_key, ...values }).select().single();
-            if (error) throw error;
-            row.id = data.id;
-          }
-        } catch (err) {
-          console.error(err);
-          showToast('No se pudo guardar el registro', true);
-        }
+        return values;
+      };
+      storePending(key, row, structuredClone(snapshotValues()));
+      renderNetBar();
+      logQueues[key] = (logQueues[key] || Promise.resolve()).then(async () => {
+        await sendPending(key, row);
       });
       return logQueues[key];
     }
