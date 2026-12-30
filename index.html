@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.10 · 30/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.11 · 30/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -365,6 +365,7 @@
             </div>
           </div>
 
+          <div id="blockBar" class="hidden bg-[#14181f] border border-[#252c38] rounded-2xl p-3 flex flex-wrap items-center gap-2"></div>
           <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-1 min-w-0">
               <button onclick="stepCoachWeek(-1)" class="w-9 h-9 rounded-xl bg-[#1a2029] hover:bg-[#252c38] border border-[#252c38] text-white font-bold flex items-center justify-center flex-shrink-0" title="Semana anterior">‹</button>
@@ -569,6 +570,7 @@
     let builderDraft = createBlankDraft('');
 
     let studentRoutines = [];
+    let studentHistory = []; // todas sus semanas visibles, también de bloques anteriores
     let activeRoutineIndex = 0;
     let studentRoutine = null;
     let studentLogsMap = {};
@@ -973,13 +975,34 @@
       if (!anchor || !anchor.start_date) return { anchor: null, days: 0 };
       return { anchor, days: Math.floor(daysBetween(anchor.start_date, choice.chosen_on) / 7) * 7 };
     }
+    // Un "bloque" es una planificación: sus semanas se numeran desde 1. Sin dato = primer bloque.
+    const blockKey = (r) => r?.block_id || '';
+    const sameBlock = (list, key) => list.filter((r) => blockKey(r) === key);
+    function blocksOf(list) {
+      const map = new Map();
+      list.forEach((r) => {
+        const block = map.get(blockKey(r)) || { id: blockKey(r), name: r.block_name || 'Bloque 1', start: r.start_date || '', count: 0 };
+        if (r.start_date && (!block.start || r.start_date < block.start)) block.start = r.start_date;
+        block.count += 1;
+        map.set(block.id, block);
+      });
+      return [...map.values()].sort((a, b) => a.start.localeCompare(b.start));
+    }
     // "list" viene ordenada por fecha de inicio.
     function currentWeek(list, choice, today = todayISO()) {
       const visible = list.filter((r) => r.is_published !== false);
+      if (!visible.length) return null;
       const { anchor, days } = weekShift(visible, choice);
-      if (anchor && daysBetween(anchor.start_date, today) < days + 7) return anchor;
-      const started = visible.filter((r) => r.start_date && daysBetween(r.start_date, today) >= days);
-      return started[started.length - 1] || visible[0] || null;
+      // Manda el bloque más nuevo que ya empezó, salvo que se haya marcado una semana de otro después.
+      const newest = blocksOf(visible).filter((x) => x.start && x.start <= today).pop();
+      let key = newest ? newest.id : blockKey(visible[0]);
+      const marked = anchor && !(newest && blockKey(anchor) !== newest.id && newest.start > choice.chosen_on);
+      if (marked) key = blockKey(anchor);
+      const pool = sameBlock(visible, key);
+      const shift = marked ? days : 0;
+      if (marked && daysBetween(anchor.start_date, today) < shift + 7) return anchor;
+      const started = pool.filter((r) => r.start_date && daysBetween(r.start_date, today) >= shift);
+      return started[started.length - 1] || pool[0] || null;
     }
     function markCurrentWeek(list, studentId) {
       if (!autoWeeks) return;
@@ -1051,12 +1074,12 @@
       const { anchor, days } = weekShift(list, choice);
       if (!anchor || !days) return '';
       const n = Math.abs(days / 7);
-      return `<p class="mt-2 text-xs font-bold text-amber-300">🔁 ${n} semana(s) ${days > 0 ? 'atrasado' : 'adelantado'}: se marcó S${list.indexOf(anchor) + 1} el ${escapeHtml(choice.chosen_on.split('-').reverse().slice(0, 2).join('/'))} · <button onclick="resetWeekChoice('${studentId}')" class="underline">Volver al calendario</button></p>`;
+      return `<p class="mt-2 text-xs font-bold text-amber-300">🔁 ${n} semana(s) ${days > 0 ? 'atrasado' : 'adelantado'}: se marcó S${sameBlock(list, blockKey(anchor)).indexOf(anchor) + 1} el ${escapeHtml(choice.chosen_on.split('-').reverse().slice(0, 2).join('/'))} · <button onclick="resetWeekChoice('${studentId}')" class="underline">Volver al calendario</button></p>`;
     }
 
     function requestShowAllWeeks() {
       const studentId = builderDraft.student_id;
-      const ids = getRoutinesForStudent(studentId).filter((r) => r.is_published === false).map((r) => r.id);
+      const ids = getBlockRoutines().filter((r) => r.is_published === false).map((r) => r.id);
       if (!ids.length) return;
       openConfirmModal('Mostrar todas al alumno', `El alumno va a poder ver ${ids.length} semana(s) que hoy están ocultas. Revisá que estén terminadas.`, async () => {
         const { error } = await sb.from('routines').update({ is_published: true, updated_at: new Date().toISOString() }).in('id', ids);
@@ -1080,6 +1103,7 @@
         student_id: routine.student_id,
         isNew: false,
         title: routine.title,
+        block: { id: blockKey(routine), name: routine.block_name || 'Bloque 1', owner: routine.student_id },
         start_date: routine.start_date || todayISO(),
         end_date: routine.end_date || '',
         reference_1rm: null,
@@ -1096,8 +1120,104 @@
       setCoachTab('builder');
     }
 
+    const hasBlocks = () => coachRoutines.some((r) => r.block_id !== undefined); // false hasta ejecutar el SQL
+    // El bloque abierto en el Constructor; si el borrador no tiene, el más nuevo del alumno.
+    function draftBlock() {
+      const b = builderDraft.block;
+      if (b && b.owner === builderDraft.student_id) return b;
+      const last = blocksOf(getRoutinesForStudent(builderDraft.student_id)).pop();
+      return { id: last?.id || '', name: last?.name || 'Bloque 1', owner: builderDraft.student_id };
+    }
+    function blockFields() {
+      if (!hasBlocks()) return {};
+      const { id, name } = draftBlock();
+      return { block_id: id || null, block_name: id ? name : null };
+    }
+    function getBlockRoutines() { return sameBlock(getRoutinesForStudent(builderDraft.student_id), draftBlock().id); }
+
+    function renderBlockBar() {
+      const bar = document.getElementById('blockBar');
+      const all = getRoutinesForStudent(builderDraft.student_id);
+      bar.classList.toggle('hidden', !hasBlocks() || !builderDraft.student_id);
+      if (bar.classList.contains('hidden')) return;
+      const current = draftBlock();
+      const blocks = blocksOf(all);
+      const saved = blocks.some((b) => b.id === current.id);
+      const list = getBlockRoutines();
+      const index = list.findIndex((r) => r.id === selectedCoachRoutineId);
+      const btn = 'px-3 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold';
+      bar.innerHTML = `<label class="flex items-center gap-2 text-xs font-bold text-slate-400 flex-1 min-w-[220px]">Bloque
+          <select id="blockSelect" data-nodirty onchange="onBlockChange(this.value)" class="flex-1 px-3 py-2 rounded-xl bg-[#0b0d10] border border-[#252c38] text-white text-sm font-semibold">
+            ${blocks.map((b) => `<option value="${escapeHtml(b.id)}" ${b.id === current.id ? 'selected' : ''}>${escapeHtml(b.name)} (${b.count} sem.)</option>`).join('')}
+            ${saved || !all.length ? '' : `<option value="${escapeHtml(current.id)}" selected>${escapeHtml(current.name)} (sin guardar)</option>`}
+          </select></label>
+        <button id="newBlockBtn" onclick="askBlockName('new')" class="${btn} text-[#10b981]">＋ Nuevo bloque</button>
+        ${saved && list.length ? `<button id="renameBlockBtn" onclick="askBlockName('rename')" class="${btn}">✎ Nombre</button>` : ''}
+        ${index > 0 ? `<button id="splitBlockBtn" onclick="askBlockName('split')" class="${btn}">Empezar bloque desde esta semana</button>` : ''}
+        ${saved && blocks.findIndex((b) => b.id === current.id) > 0 ? `<button id="mergeBlockBtn" onclick="mergeBlock()" class="${btn}">Unir con el anterior</button>` : ''}`;
+    }
+    function onBlockChange(id) {
+      if (!canLeaveDraft()) return renderBuilder();
+      const list = sameBlock(getRoutinesForStudent(builderDraft.student_id), id);
+      const week = list.find((r) => r.is_active) || list[list.length - 1];
+      if (week) loadRoutineIntoDraft(week);
+      renderBuilder();
+    }
+    function askBlockName(action) {
+      openExtra({ new: 'Nuevo bloque', rename: 'Nombre del bloque', split: 'Empezar un bloque nuevo' }[action], `
+        ${action === 'split' ? '<p class="text-sm text-slate-300">Esta semana y las que le siguen pasan a un bloque aparte, que arranca en la semana 1. No se borra nada.</p>' : ''}
+        <input id="blockName" value="${action === 'rename' ? escapeHtml(draftBlock().name) : ''}" placeholder="Ej: Fuerza 6 semanas" class="${inputCls}" />
+        <button id="blockOkBtn" onclick="applyBlockName('${action}')" class="${mainBtnCls} w-full">Aceptar</button>`);
+    }
+    async function updateWeeks(ids, changes) {
+      const { data, error } = await sb.from('routines').update({ ...changes, updated_at: new Date().toISOString() })
+        .in('id', ids).eq('coach_id', currentUser.id).select('id');
+      if (error || !data?.length) { console.error(error); showToast('No se pudo cambiar el bloque', true); return false; }
+      return true;
+    }
+    async function applyBlockName(action) {
+      const name = document.getElementById('blockName').value.trim();
+      if (!name) return showToast('Escribí un nombre', true);
+      const studentId = builderDraft.student_id;
+      const list = getBlockRoutines();
+      closeExtra();
+      if (action === 'new') {
+        if (!canLeaveDraft()) return;
+        const last = getRoutinesForStudent(studentId).map((r) => r.start_date).filter(Boolean).sort().pop();
+        const today = todayISO();
+        let start = addDaysISO(today, (8 - new Date(`${today}T00:00:00`).getDay()) % 7);
+        if (last && addDaysISO(last, 7) > start) start = addDaysISO(last, 7);
+        resetDraftState();
+        selectedCoachRoutineId = null;
+        builderDraft = { ...createBlankDraft(studentId), title: `${name} - Semana 1`, start_date: start, end_date: addDaysISO(start, 6), block: { id: newExId(), name, owner: studentId } };
+        markDirty();
+        renderBuilder();
+        return showToast('Bloque nuevo: armá la semana 1 y guardala');
+      }
+      if (draftDirty) { await persistDraft(false); if (draftDirty) return; }
+      const index = list.findIndex((r) => r.id === selectedCoachRoutineId);
+      const ids = (action === 'split' ? list.slice(index) : list).map((r) => r.id);
+      const id = action === 'split' ? newExId() : draftBlock().id || newExId();
+      if (!await updateWeeks(ids, { block_id: id, block_name: name })) return;
+      builderDraft.block = { id, name, owner: studentId };
+      await refreshCoachData();
+      showToast(action === 'split' ? `"${name}" empieza en esta semana` : 'Nombre cambiado');
+    }
+    function mergeBlock() {
+      const blocks = blocksOf(getRoutinesForStudent(builderDraft.student_id));
+      const previous = blocks[blocks.findIndex((b) => b.id === draftBlock().id) - 1];
+      if (!previous) return;
+      openConfirmModal('Unir bloques', `Las semanas de este bloque pasan a continuación de "${previous.name}".`, async () => {
+        if (draftDirty) { await persistDraft(false); if (draftDirty) return; }
+        const ids = getBlockRoutines().map((r) => r.id);
+        if (!await updateWeeks(ids, { block_id: previous.id || null, block_name: previous.id ? previous.name : null })) return;
+        builderDraft.block = { id: previous.id, name: previous.name, owner: builderDraft.student_id };
+        await refreshCoachData();
+      });
+    }
+
     function stepCoachWeek(delta) {
-      const list = getRoutinesForStudent(builderDraft.student_id);
+      const list = getBlockRoutines();
       if (!list.length) return;
       const idx = list.findIndex((r) => r.id === selectedCoachRoutineId);
       const base = idx === -1 ? list.length : idx;
@@ -1108,7 +1228,7 @@
     }
 
     function onCoachWeekSelectChange(routineId) {
-      const found = getRoutinesForStudent(builderDraft.student_id).find((r) => r.id === routineId);
+      const found = getBlockRoutines().find((r) => r.id === routineId);
       if (found && canLeaveDraft()) loadRoutineIntoDraft(found);
       renderBuilder();
     }
@@ -1328,7 +1448,8 @@
       const stuSel = document.getElementById('builderStudentSelect');
       stuSel.innerHTML = coachStudents.map((s) => `<option value="${s.id}" ${s.id === builderDraft.student_id ? 'selected' : ''}>${escapeHtml(s.full_name)}</option>`).join('');
 
-      const weekList = getRoutinesForStudent(builderDraft.student_id);
+      renderBlockBar();
+      const weekList = getBlockRoutines();
       const weekSel = document.getElementById('coachWeekSelect');
       const statusBadge = document.getElementById('coachWeekStatusBadge');
       const activateBtn = document.getElementById('coachActivateWeekBtn');
@@ -1387,7 +1508,8 @@
       if (!canLeaveDraft()) return;
       resetDraftState();
       selectedCoachRoutineId = null;
-      builderDraft = createBlankDraft(builderDraft.student_id);
+      const block = draftBlock();
+      builderDraft = { ...createBlankDraft(builderDraft.student_id), block };
       renderBuilder();
       showToast('Nuevo borrador en blanco');
     }
@@ -1734,7 +1856,8 @@
       const stu = coachStudents.find((s) => s.id === studentId);
       const selected = routineId || getActiveRoutineForStudent(studentId)?.id || '';
       document.getElementById('logsTitle').textContent = `Registros de ${stu?.full_name || 'alumno'}`;
-      document.getElementById('logsWeekSelect').innerHTML = list.map((r, i) => `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>S${i + 1}: ${escapeHtml(r.title)} (${r.start_date || ''})</option>`).join('');
+      const many = blocksOf(list).length > 1;
+      document.getElementById('logsWeekSelect').innerHTML = list.map((r) => `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>${many ? `${escapeHtml(r.block_name || 'Bloque 1')} · ` : ''}S${sameBlock(list, blockKey(r)).indexOf(r) + 1}: ${escapeHtml(r.title)} (${r.start_date || ''})</option>`).join('');
       renderLogsBody(selected);
       document.getElementById('logsModal').classList.remove('hidden');
     }
@@ -1794,6 +1917,10 @@
             };
           });
           if (!canLeaveDraft()) return;
+          if (hasBlocks()) {
+            const block = { block_id: newExId(), block_name: String(parsed.name || 'Bloque importado') };
+            payload.forEach((w) => Object.assign(w, block));
+          }
           const repeated = payload.filter((w) => getRoutinesForStudent(studentId).some((r) => r.title === w.title || r.start_date === w.start_date)).length;
           openConfirmModal(
             'Importar semanas',
@@ -2059,7 +2186,7 @@
           if (!data?.length) throw new Error('No se actualizó la semana');
         } else {
           const { data, error } = await sb.from('routines')
-            .insert({ ...payload, coach_id: currentUser.id, student_id: draft.student_id, is_active: false, is_published: false })
+            .insert({ ...payload, ...blockFields(), coach_id: currentUser.id, student_id: draft.student_id, is_active: false, is_published: false })
             .select().single();
           if (error) throw error;
           routineId = data.id;
@@ -2097,6 +2224,9 @@
         await loadWeekChoices(currentUser.id);
         await loadExtras(currentUser.id);
         markCurrentWeek(studentRoutines, currentUser.id);
+        studentHistory = studentRoutines;
+        const now = studentHistory.find((r) => r.is_active) || studentHistory[studentHistory.length - 1];
+        studentRoutines = sameBlock(studentHistory, blockKey(now));
         if (studentRoutines.length > 0) {
           const activeIdx = studentRoutines.findIndex((r) => r.is_active);
           activeRoutineIndex = activeIdx !== -1 ? activeIdx : studentRoutines.length - 1;
@@ -2355,8 +2485,8 @@
     function lastTimeText(ex) {
       const name = sameName(ex.name);
       if (!name) return '';
-      for (let i = activeRoutineIndex - 1; i >= 0; i--) {
-        const routine = studentRoutines[i];
+      for (let i = studentHistory.findIndex((r) => r.id === studentRoutine.id) - 1; i >= 0; i--) {
+        const routine = studentHistory[i];
         const logs = logsByRoutine[routine.id] || {};
         const matches = normalizeDays(routine.days_json).flatMap((d) => d.exercises).filter((e) => sameName(e.name) === name);
         matches.sort((a, b) => Number(b.code === ex.code) - Number(a.code === ex.code));
@@ -3038,7 +3168,7 @@
 
     // ── Cambiar un accesorio en esta semana y las siguientes ──
     function followingWeeks() {
-      const list = getRoutinesForStudent(builderDraft.student_id);
+      const list = getBlockRoutines();
       const index = list.findIndex((r) => r.id === selectedCoachRoutineId);
       return index < 0 ? [] : list.slice(index + 1);
     }
@@ -3176,13 +3306,18 @@
         index = list.findIndex((r) => r.id === selectedCoachRoutineId && !builderDraft.isNew);
         if (index < 0) index = list.push({ id: 'borrador', title: builderDraft.title, is_published: false, is_active: false }) - 1;
         list[index].days_json = structuredClone(builderDraft.days_json);
+        if (list[index].id === 'borrador') Object.assign(list[index], blockFields());
       }
       if (!list.length) return showToast('Ese alumno todavía no tiene semanas', true);
       markCurrentWeek(list, studentId);
       if (index < 0) index = Math.max(0, list.findIndex((r) => r.is_active));
+      const shown = list[index];
+      const block = sameBlock(list, blockKey(shown));
+      index = block.indexOf(shown);
       preview = { profile: currentProfile, name: student.full_name, scroll: window.scrollY };
       currentProfile = student;
-      studentRoutines = list;
+      studentRoutines = block;
+      studentHistory = list;
       logsByRoutine = {};
       coachLogs.filter((l) => l.student_id === studentId)
         .sort((a, b) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')))
@@ -3331,6 +3466,10 @@
         is_active: false,
         is_published: false,
       }));
+      if (hasBlocks()) {
+        const block = { block_id: newExId(), block_name: t.name };
+        payload.forEach((w) => Object.assign(w, block));
+      }
       const overlap = getRoutinesForStudent(student.id).filter((r) => r.start_date >= start).length;
       const create = async () => {
         document.getElementById('tplCreateBtn') && (document.getElementById('tplCreateBtn').disabled = true);
