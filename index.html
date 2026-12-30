@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.8 · 29/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.9 · 30/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -1939,7 +1939,10 @@
           const swapHtml = ex.category === 'accessory' && selectedCoachRoutineId
             ? `<button type="button" data-swap="${dIdx}-${eIdx}" onclick="openSwap(${dIdx},${eIdx})" class="mt-3 px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#10b981] text-xs font-bold">⇄ Cambiar en las semanas siguientes</button>`
             : '';
-          const extraRow = `${swapHtml}${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
+          const spreadHtml = selectedCoachRoutineId
+            ? `<button type="button" data-spread="${dIdx}-${eIdx}" onclick="openSpread(${dIdx},${eIdx})" class="mt-3 mr-2 px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-[#10b981] text-xs font-bold">＋ Agregar en las semanas siguientes</button>`
+            : '';
+          const extraRow = `${spreadHtml}${swapHtml}${videoHtml}${warmupHtml}<div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 items-end">
               ${liftTypeHtml}
               <div class="${ex.mode === 'pyramid' || ex.mode === 'backoff' ? 'hidden' : ''}"><label class="${lbl}">Esquema</label><select onchange="${set('scheme')}" class="${field}">
                 <option value="straight" ${ex.scheme !== 'top_backdown' ? 'selected' : ''}>Series planas</option>
@@ -3091,6 +3094,60 @@
       await refreshCoachData();
       const extra = `${logged ? ` · ${logged} sin cambiar porque el alumno ya anotó algo` : ''}${failed ? ` · ${failed} semana(s) fallaron, probá de nuevo` : ''}`;
       showToast(`Cambiado en ${weeks} semana(s)${extra}`, !!failed);
+    }
+
+    // ── Agregar un ejercicio en las semanas siguientes ──
+    // Copia el ejercicio en el mismo día, debajo del mismo vecino de arriba. Si ya está, no lo repite.
+    function spreadInDays(days, target) {
+      const copy = structuredClone(days);
+      const day = copy.find((d) => sameName(d.name) === sameName(target.dayName)) || copy[target.dayIndex];
+      if (!day || day.exercises.some((e) => sameName(e.name) === sameName(target.exercise.name))) return null;
+      let at = day.exercises.length;
+      for (let i = target.above.length - 1; i >= 0; i--) {
+        const found = day.exercises.findIndex((e) => sameName(e.name) === sameName(target.above[i]));
+        if (found >= 0) { at = found + 1; break; }
+      }
+      if (!target.above.length) at = 0;
+      day.exercises.splice(at, 0, { ...target.exercise, id: newExId(), weight: '', pyramidWeights: [] });
+      return copy;
+    }
+    function openSpread(dIdx, eIdx) {
+      const day = builderDraft.days_json[dIdx];
+      const name = day.exercises[eIdx].name;
+      if (!name.trim()) return showToast('Primero escribí el nombre del ejercicio', true);
+      if (builderDraft.isNew || !selectedCoachRoutineId) return showToast('Primero guardá la semana', true);
+      const count = followingWeeks().length;
+      if (!count) return showToast('No hay semanas después de esta', true);
+      openExtra(`Agregar "${name}"`, `
+        <p class="text-sm text-slate-300">Se copia en <b>${escapeHtml(day.name)}</b> de las ${count} semanas siguientes, con las mismas series, reps, notas y video. Los kilos quedan en blanco.</p>
+        <button id="spreadBtn" onclick="applySpread(${dIdx},${eIdx})" class="${mainBtnCls} w-full">Agregar</button>`);
+    }
+    async function applySpread(dIdx, eIdx) {
+      const day = builderDraft.days_json[dIdx];
+      const target = {
+        dayName: day.name, dayIndex: dIdx, exercise: structuredClone(day.exercises[eIdx]),
+        above: day.exercises.slice(0, eIdx).map((e) => e.name),
+      };
+      const next = followingWeeks();
+      document.getElementById('spreadBtn').disabled = true;
+      markDirty();
+      closeExtra();
+      await persistDraft(false); // primero la semana abierta
+      if (draftDirty) return;
+      let added = 0;
+      let skipped = 0;
+      let failed = 0;
+      for (const routine of next) {
+        const days = spreadInDays(normalizeDays(routine.days_json), target);
+        if (!days) { skipped += 1; continue; }
+        const { data, error } = await sb.from('routines')
+          .update({ days_json: days, updated_at: new Date().toISOString() })
+          .eq('id', routine.id).eq('coach_id', currentUser.id).select('id');
+        if (error || !data?.length) failed += 1;
+        else added += 1;
+      }
+      await refreshCoachData();
+      showToast(`Agregado en ${added} semana(s)${skipped ? ` · ${skipped} ya lo tenían o no tienen ese día` : ''}${failed ? ` · ${failed} fallaron, probá de nuevo` : ''}`, !!failed);
     }
 
     // ── Plantillas ──
