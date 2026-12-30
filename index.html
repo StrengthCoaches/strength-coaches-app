@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.11 · 30/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.12 · 30/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -432,6 +432,7 @@
             </div>
           </div>
 
+          <div id="builderDayTabs" class="hidden sticky z-20 py-2 bg-[#0b0d10] flex gap-2 overflow-x-auto"></div>
           <div id="builderDaysContainer" class="space-y-5"></div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2 pb-10">
@@ -1970,7 +1971,37 @@
       }
     }
 
-    function addDay() { builderDraft.days_json.push({ id: newExId(), name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] }); markDirty(); renderBuilderDays(); }
+    let builderDayTab = 0; // día que se ve en el Constructor, o 'all'
+    const dayTabName = (day, i) => day.name?.trim() || `Día ${i + 1}`;
+    function renderDayTabs() {
+      const bar = document.getElementById('builderDayTabs');
+      const days = builderDraft.days_json || [];
+      bar.classList.toggle('hidden', days.length < 2);
+      const header = document.querySelector('header');
+      bar.style.top = `${header && ['sticky', 'fixed'].includes(getComputedStyle(header).position) ? header.offsetHeight : 0}px`;
+      const btn = (value, text) => `<button type="button" data-daytab="${value}" onclick="showBuilderDay(this.dataset.daytab)" aria-pressed="${String(builderDayTab) === String(value)}" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold border ${String(builderDayTab) === String(value) ? 'bg-[#10b981] border-[#10b981] text-[#0b0d10]' : 'bg-[#1a2029] border-[#2f3848] text-slate-200'}">${escapeHtml(text)}</button>`;
+      bar.innerHTML = days.map((d, i) => btn(i, dayTabName(d, i))).join('') + btn('all', 'Ver todos');
+    }
+    function showBuilderDay(value) {
+      builderDayTab = value === 'all' ? 'all' : Number(value);
+      renderBuilderDays();
+      // Si estaba muy abajo, vuelve al comienzo del día elegido.
+      const bar = document.getElementById('builderDayTabs');
+      const top = document.getElementById('builderDaysContainer').getBoundingClientRect().top;
+      const offset = (parseInt(bar.style.top, 10) || 0) + bar.offsetHeight;
+      if (top < offset) window.scrollBy(0, top - offset);
+    }
+    function renameDay(dIdx, name) {
+      builderDraft.days_json[dIdx].name = name;
+      const tab = document.querySelector(`[data-daytab="${dIdx}"]`);
+      if (tab) tab.textContent = dayTabName(builderDraft.days_json[dIdx], dIdx);
+    }
+    function addDay() {
+      builderDraft.days_json.push({ id: newExId(), name: `Día ${builderDraft.days_json.length + 1}`, exercises: [] });
+      if (builderDayTab !== 'all') builderDayTab = builderDraft.days_json.length - 1;
+      markDirty();
+      renderBuilderDays();
+    }
     function removeDay(dIdx) { builderDraft.days_json.splice(dIdx, 1); markDirty(); renderBuilderDays(); }
     function addExercise(dIdx) {
       builderDraft.days_json[dIdx].exercises.push(normalizeExerciseConfig({ id: newExId(), code: '', name: '', category: 'accessory', sets: 3, reps: '10', mode: 'fixed', scheme: 'straight', rpeTarget: '' }));
@@ -2035,6 +2066,8 @@
 
     function renderBuilderDays() {
       const container = document.getElementById('builderDaysContainer');
+      if (builderDayTab !== 'all') builderDayTab = Math.max(0, Math.min(builderDayTab, (builderDraft.days_json || []).length - 1));
+      renderDayTabs();
       const { rmMap, roundingStep } = getEffectiveRmContext();
       document.getElementById('exerciseNames').innerHTML = [...exerciseLibrary().values()].map((e) => `<option value="${escapeHtml(e.name)}"></option>`).join('');
       container.innerHTML = (builderDraft.days_json || []).map((day, dIdx) => {
@@ -2146,9 +2179,9 @@
           `;
         }).join('');
         return `
-          <div class="bg-[#14181f] border border-[#252c38] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div data-daycard="${dIdx}" class="${builderDayTab === 'all' || builderDayTab === dIdx || (builderDraft.days_json.length < 2) ? '' : 'hidden'} bg-[#14181f] border border-[#252c38] rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex items-center justify-between gap-3">
-              <input type="text" value="${escapeHtml(day.name)}" oninput="builderDraft.days_json[${dIdx}].name = this.value" class="text-lg font-extrabold bg-transparent border-b border-transparent hover:border-[#252c38] focus:border-[#10b981] text-white focus:outline-none px-1 py-0.5 flex-1" />
+              <input type="text" value="${escapeHtml(day.name)}" oninput="renameDay(${dIdx}, this.value)" class="text-lg font-extrabold bg-transparent border-b border-transparent hover:border-[#252c38] focus:border-[#10b981] text-white focus:outline-none px-1 py-0.5 flex-1" />
               <div class="flex items-center gap-2">
                 <button onclick="addExercise(${dIdx})" class="px-3 py-1.5 rounded-xl bg-[#1a2029] text-[#10b981] text-xs font-bold border border-[#252c38]">+ Ejercicio</button>
                 <button onclick="removeDay(${dIdx})" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold border border-rose-500/30">Quitar día</button>
