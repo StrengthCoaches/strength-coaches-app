@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.9 · 30/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.10 · 30/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -373,6 +373,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span id="coachWeekStatusBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#1a2029] text-slate-400 border border-[#252c38]">Borrador</span>
+              <button id="previewBtn" onclick="openPreview(builderDraft.student_id, true)" class="px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold">👁 Vista alumno</button>
               <button id="coachLogsBtn" onclick="openLogsModal(builderDraft.student_id, selectedCoachRoutineId)" class="hidden px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold">📋 Registros</button>
               <button id="coachVisibilityBtn" onclick="toggleWeekVisibility()" class="hidden px-3.5 py-2 rounded-xl bg-[#1a2029] border border-[#2f3848] text-slate-200 text-xs font-bold"></button>
               <button id="coachActivateWeekBtn" onclick="activateSelectedCoachWeek()" class="hidden px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">Activar esta semana</button>
@@ -449,6 +450,10 @@
       <!-- VISTA ALUMNO -->
       <section id="studentView" class="hidden">
         <div class="max-w-lg mx-auto space-y-4 pb-6">
+          <div id="previewBar" class="hidden sticky top-20 z-20 rounded-2xl bg-sky-950 border border-sky-500/50 p-3 flex items-center justify-between gap-2 shadow-xl">
+            <p id="previewText" class="text-xs font-bold text-sky-100"></p>
+            <button id="closePreviewBtn" onclick="closePreview()" class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-white text-[#0b0d10] text-xs font-extrabold">✕ Volver</button>
+          </div>
           <div id="studentRoutineContent" class="space-y-4"></div>
           <footer class="pt-6 pb-8 flex flex-col items-center justify-center gap-2.5 text-center border-t border-[#1d2330]">
             <div class="flex items-center gap-3">
@@ -801,6 +806,7 @@
       }
       sb.auth.onAuthStateChange(async (event) => {
         if (event === 'SIGNED_OUT') {
+          closePreview();
           currentUser = null; currentProfile = null;
           coachStudents = []; coachRoutines = []; coachLogs = [];
           selectedCoachRoutineId = null; builderDraft = createBlankDraft('');
@@ -877,6 +883,7 @@
 
     // COACH DATA
     async function refreshCoachData() {
+      if (preview) closePreview();
       try {
         const [stuRes, rutRes] = await Promise.all([
           sb.from('profiles').select('*').eq('coach_id', currentUser.id).order('full_name'),
@@ -1009,6 +1016,7 @@
     function requestMyWeek() {
       const week = studentRoutine;
       if (!week) return;
+      if (preview) return showToast('Es una vista previa: esto lo marca el alumno');
       openConfirmModal(
         'Estoy haciendo esta semana',
         `"${week.title}" pasa a ser tu semana actual y las siguientes se corren a partir de ella. Marcala solo si lo acordaste con tu entrenador.`,
@@ -1231,6 +1239,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#252c38]">
               <button onclick="openStudentModal('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">🔑 Contraseña</button>
               <button onclick="openLogsModal('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">📋 Registros</button>
+              <button data-preview="${stu.id}" onclick="openPreview('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-slate-200">👁 Vista alumno</button>
               <button onclick="editStudentRoutineInBuilder('${stu.id}')" class="px-3.5 py-2 rounded-xl bg-[#1a2029] hover:bg-[#252c38] text-xs sm:text-sm font-semibold text-white">${studentRuts.length > 0 ? 'Ver / Editar semanas' : '+ Asignar rutina'}</button>
               ${active && !autoWeeks ? `<button onclick="confirmArchiveRoutine('${active.id}','${escapeJsSingle(stu.full_name)}','${escapeJsSingle(active.title)}')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300">Archivar</button>` : ''}
             </div>
@@ -2106,6 +2115,7 @@
     let weekRequest = 0;
     async function selectStudentRoutine(idx, resetDay = true) {
       if (idx < 0 || idx >= studentRoutines.length) return;
+      if (preview) return showPreviewWeek(idx, resetDay);
       const request = ++weekRequest;
       const routine = studentRoutines[idx];
       await flushPendingLogs();
@@ -2163,11 +2173,14 @@
 
     function getStudentLog(routineId, exKey) {
       const map = (logsByRoutine[routineId] ||= {});
-      return (map[exKey] ||= { routine_id: routineId, student_id: currentUser.id, exercise_key: exKey, top_set_weight: null, completed_sets: [] });
+      const row = (map[exKey] ||= { routine_id: routineId, student_id: currentUser.id, exercise_key: exKey, top_set_weight: null, completed_sets: [] });
+      if (preview) row.preview = true;
+      return row;
     }
 
     // Una cola por ejercicio: nunca hay dos guardados a la vez ni se pisan entre sí.
     function queueLogSave(row) {
+      if (row.preview) return Promise.resolve(); // la vista del entrenador nunca guarda nada
       const key = `${row.routine_id}|${row.exercise_key}`;
       logQueues[key] = (logQueues[key] || Promise.resolve()).then(async () => {
         const values = { top_set_weight: row.top_set_weight, completed_sets: row.completed_sets, logged_at: new Date().toISOString() };
@@ -2899,7 +2912,7 @@
 
     // ── Warm up: alumno ──
     function studentWarmup() {
-      const choice = warmupChoices[currentUser.id];
+      const choice = warmupChoices[currentProfile.id || currentUser.id];
       if (choice?.disabled) return null;
       return warmups.find((w) => w.id === choice?.warmup_id)
         || warmups.find((w) => w.is_default && w.coach_id === currentProfile.coach_id) || null;
@@ -3148,6 +3161,66 @@
       }
       await refreshCoachData();
       showToast(`Agregado en ${added} semana(s)${skipped ? ` · ${skipped} ya lo tenían o no tienen ese día` : ''}${failed ? ` · ${failed} fallaron, probá de nuevo` : ''}`, !!failed);
+    }
+
+    // ── Vista como alumno ──
+    let preview = null; // { profile: el perfil del entrenador, para volver }
+
+    function openPreview(studentId, fromBuilder = false) {
+      const student = coachStudents.find((s) => s.id === studentId);
+      if (!student) return showToast('Elegí un alumno', true);
+      const list = structuredClone(getRoutinesForStudent(studentId));
+      let index = -1;
+      if (fromBuilder && builderDraft.student_id === studentId) {
+        // Desde el Constructor se ve la semana abierta, incluso lo que todavía no guardaste.
+        index = list.findIndex((r) => r.id === selectedCoachRoutineId && !builderDraft.isNew);
+        if (index < 0) index = list.push({ id: 'borrador', title: builderDraft.title, is_published: false, is_active: false }) - 1;
+        list[index].days_json = structuredClone(builderDraft.days_json);
+      }
+      if (!list.length) return showToast('Ese alumno todavía no tiene semanas', true);
+      markCurrentWeek(list, studentId);
+      if (index < 0) index = Math.max(0, list.findIndex((r) => r.is_active));
+      preview = { profile: currentProfile, name: student.full_name, scroll: window.scrollY };
+      currentProfile = student;
+      studentRoutines = list;
+      logsByRoutine = {};
+      coachLogs.filter((l) => l.student_id === studentId)
+        .sort((a, b) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')))
+        .forEach((l) => { (logsByRoutine[l.routine_id] ||= {})[l.exercise_key] = { ...structuredClone(l), preview: true }; });
+      document.getElementById('coachView').classList.add('hidden');
+      document.getElementById('studentView').classList.remove('hidden');
+      document.getElementById('previewBar').classList.remove('hidden');
+      activeStudentDayIndex = 0;
+      showPreviewWeek(index, false);
+      window.scrollTo(0, 0);
+    }
+    function showPreviewWeek(idx, resetDay) {
+      activeRoutineIndex = idx;
+      studentRoutine = studentRoutines[idx];
+      studentLogsMap = (logsByRoutine[studentRoutine.id] ||= {});
+      if (resetDay) activeStudentDayIndex = 0;
+      finishingDay = null;
+      const hidden = studentRoutine.is_published === false ? ' · ⚠ Esta semana todavía está oculta para el alumno' : '';
+      document.getElementById('previewText').textContent = `👁 Así lo ve ${preview.name}. Podés tocar todo: no se guarda nada.${hidden}`;
+      renderStudentView();
+    }
+    function closePreview() {
+      if (!preview) return;
+      const { profile, scroll } = preview;
+      stopRest();
+      currentProfile = profile;
+      preview = null;
+      studentRoutines = [];
+      studentRoutine = null;
+      studentLogsMap = {};
+      logsByRoutine = {};
+      activeRoutineIndex = 0;
+      finishingDay = null;
+      [expandedWarmups, skipOpen, otherWeightOpen].forEach((map) => Object.keys(map).forEach((key) => delete map[key]));
+      document.getElementById('previewBar').classList.add('hidden');
+      document.getElementById('studentView').classList.add('hidden');
+      document.getElementById('coachView').classList.remove('hidden');
+      window.scrollTo(0, scroll);
     }
 
     // ── Plantillas ──
