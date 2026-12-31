@@ -12,8 +12,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Strength Coaches" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.14 · 31/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.16 · 31/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -922,7 +922,7 @@
     let appSaved = false; // la app en sí (no solo la rutina) ya está guardada
     async function checkAppSaved() {
       try {
-        const urls = ['/', 'https://cdn.tailwindcss.com', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
+        const urls = ['/', 'https://cdn.tailwindcss.com/3.4.17', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'];
         appSaved = !!navigator.serviceWorker?.controller && (await Promise.all(urls.map((u) => caches.match(u, { ignoreVary: true })))).every(Boolean);
       } catch { appSaved = false; }
       renderNetBar();
@@ -3351,6 +3351,7 @@
     function renderWarmups() {
       document.getElementById('coachWarmupsTab').innerHTML = `
         <div class="flex flex-wrap items-center gap-2"><button onclick="editWarmup()" class="${mainBtnCls}">+ Nuevo Warm Up</button>
+          <button id="importWarmupBtn" onclick="openWarmupImport()" class="${btnCls}">⤒ Importar JSON</button>
           <p class="text-xs text-slate-400">Tu predeterminado lo ven todos tus alumnos, salvo que les elijas otro en su tarjeta.</p></div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${warmups.map((w) => {
           const own = w.coach_id === currentUser.id;
@@ -3372,6 +3373,39 @@
         parts: source ? structuredClone(source.parts) : [{ title: 'Primera parte', when: 'always', items: [] }],
       };
       renderWarmupEditor();
+    }
+    function openWarmupImport() {
+      openExtra('Importar Warm Up', `
+        <p class="text-xs text-slate-400">Pegá el JSON o elegí el archivo. Se crea un Warm Up nuevo y lo revisás antes de guardar.</p>
+        <input type="file" accept=".json,application/json" onchange="this.files[0]?.text().then((t) => { document.getElementById('warmupJson').value = t; })" class="text-xs text-slate-300" />
+        <textarea id="warmupJson" rows="10" placeholder='{ "name": "...", "parts": [ { "title": "Movilidad", "when": "always", "items": ["..."] } ] }' class="${inputCls} font-mono"></textarea>
+        <p id="warmupJsonError" class="hidden text-xs font-bold text-rose-300"></p>
+        <button id="readWarmupBtn" onclick="applyWarmupJson()" class="${mainBtnCls} w-full">Revisar</button>`);
+    }
+    function parseWarmupJson(text) {
+      let data;
+      try { data = JSON.parse(text); } catch { throw new Error('El texto no es un JSON válido (revisá comas, comillas y llaves).'); }
+      const name = String(data?.name || '').trim();
+      if (!name) throw new Error('Falta "name", el nombre del Warm Up.');
+      if (!Array.isArray(data.parts) || !data.parts.length) throw new Error('Falta la lista "parts".');
+      const parts = data.parts.map((p, i) => {
+        const title = String(p?.title || `Parte ${i + 1}`);
+        const when = p?.when || 'always';
+        if (!WHEN_LABELS[when]) throw new Error(`En "${title}", "when" tiene que ser always, squat, bench o deadlift.`);
+        if (!Array.isArray(p.items) || !p.items.length || p.items.some((x) => typeof x !== 'string')) throw new Error(`En "${title}", "items" tiene que ser una lista de textos.`);
+        return { title, when, items: p.items };
+      });
+      return { id: null, name, parts };
+    }
+    function applyWarmupJson() {
+      try {
+        warmupDraft = parseWarmupJson(document.getElementById('warmupJson').value);
+        renderWarmupEditor();
+      } catch (err) {
+        const box = document.getElementById('warmupJsonError');
+        box.textContent = err.message;
+        box.classList.remove('hidden');
+      }
     }
     function renderWarmupEditor() {
       const draft = warmupDraft;
