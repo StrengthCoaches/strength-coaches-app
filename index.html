@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.17 · 31/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.18 · 31/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -577,6 +577,7 @@
     let studentRoutine = null;
     let studentLogsMap = {};
     let activeStudentDayIndex = 0;
+    let openOnPending = true;
     let expandedWarmups = {};
     let swipeStartX = null;
     let swipeStartY = null;
@@ -2528,7 +2529,9 @@
       studentLogsMap = map;
       activeRoutineIndex = idx;
       studentRoutine = routine;
-      if (resetDay) activeStudentDayIndex = 0;
+      // Al abrir la app o cambiar de semana, se para en el primer día que falta.
+      if (resetDay || openOnPending) activeStudentDayIndex = Math.max(0, nextPendingDay(normalizeDays(routine.days_json)));
+      openOnPending = false;
       renderStudentView();
       renderNetBar();
     }
@@ -2770,9 +2773,33 @@
     function toggleSkip(exKey) { skipOpen[exKey] = !skipOpen[exKey]; renderStudentView(); }
     function setSkip(exKey, reason) { skipOpen[exKey] = false; return changeLog(exKey, { skip_reason: reason }); }
     function askDayFeeling(doneKey) { stopRest(); finishingDay = doneKey; renderStudentView(); }
+    const isDayDone = (day) => !!logsByRoutine[studentRoutine?.id]?.[`done-${day.id}`]?.feeling;
+    // Primer día sin terminar, buscando desde "from" y dando la vuelta. -1 si están todos terminados.
+    function nextPendingDay(days, from = 0) {
+      for (let i = 0; i < days.length; i++) {
+        const idx = (from + i) % days.length;
+        if (!isDayDone(days[idx])) return idx;
+      }
+      return -1;
+    }
+    let editingDone = null; // tocó "Cambiar": corregir la nota no tiene que saltar de día
     function setDayFeeling(doneKey, feeling) {
       finishingDay = feeling === null ? doneKey : null;
-      return changeLog(doneKey, { feeling });
+      const editing = editingDone === doneKey;
+      editingDone = feeling === null ? doneKey : null;
+      const saved = changeLog(doneKey, { feeling });
+      if (feeling !== null && !editing) goToNextDay();
+      return saved;
+    }
+    function goToNextDay() {
+      const days = normalizeDays(studentRoutine.days_json);
+      const finished = days[activeStudentDayIndex];
+      const next = nextPendingDay(days, activeStudentDayIndex + 1);
+      if (next < 0) return showToast('¡Semana completa! 💪');
+      activeStudentDayIndex = next;
+      renderStudentView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`${finished.name} terminado. Sigue: ${days[next].name}`);
     }
 
     // DESCANSO
