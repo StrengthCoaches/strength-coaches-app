@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.13 · 30/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.14 · 31/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -872,6 +872,10 @@
         console.error(err);
         const all = readStore(PENDING_KEY) || {};
         if (err?.code === '23503') { delete all[key]; writeStore(PENDING_KEY, all); } // la semana ya no existe
+        else if (err?.code === '23514') { // la base rechazó el valor: reintentar no sirve
+          if (all[key]?.stamp === item.stamp) { delete all[key]; writeStore(PENDING_KEY, all); }
+          showToast('Ese valor no se guardó: revisá el número que anotaste', true);
+        }
         else showToast('Guardado en el celular. Se envía cuando vuelva la señal');
       }
       renderNetBar();
