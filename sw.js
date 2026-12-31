@@ -1,7 +1,7 @@
 // Guarda la app en el celular para que abra sin señal. Los datos de Supabase no pasan por acá.
 const CACHE = 'sc-app-v1';
 const CORE = ['/', '/manifest.webmanifest', '/Logo.jpg', '/LeoyCeli.jpg', '/icon-192.png'];
-const CDN = ['https://cdn.tailwindcss.com', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
+const CDN = ['https://cdn.tailwindcss.com/3.4.17', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'];
 const CDN_HOSTS = [...CDN.map((u) => new URL(u).host), 'fonts.googleapis.com', 'fonts.gstatic.com']; // y la letra
 
 self.addEventListener('install', (event) => {
