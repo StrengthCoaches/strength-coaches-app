@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.18 · 31/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.19 · 31/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -3112,7 +3112,12 @@
           </div>`
         : '';
 
-      const dayTabs = days.map((d, idx) => `<button onclick="setStudentDay(${idx})" class="px-4 py-2.5 rounded-2xl text-sm font-extrabold whitespace-nowrap ${idx === activeStudentDayIndex ? 'bg-[#10b981] text-[#0b0d10] shadow-lg' : 'bg-[#14181f] text-slate-300 border border-[#252c38]'}">${logsByRoutine[studentRoutine.id]?.[`done-${d.id}`]?.feeling ? '✓ ' : ''}${escapeHtml(d.name)}</button>`).join('');
+      // Día abierto: verde fuerte. Día terminado: verde suave con ✓. Pendiente: gris.
+      const dayTabs = days.map((d, idx) => {
+        const done = isDayDone(d);
+        const look = idx === activeStudentDayIndex ? 'bg-[#10b981] text-[#0b0d10] shadow-lg' : done ? 'bg-[#10352a] text-[#6ee7b7] border border-[#1f7a5c]' : 'bg-[#14181f] text-slate-300 border border-[#252c38]';
+        return `<button data-daystate="${done ? 'done' : 'pending'}" onclick="setStudentDay(${idx})" class="px-4 py-2.5 rounded-2xl text-sm font-extrabold whitespace-nowrap ${look}">${done ? '✓ ' : ''}${escapeHtml(d.name)}</button>`;
+      }).join('');
 
       const cards = (day.exercises || []).map((rawEx, eIdx) => {
         const ex = rawEx;
