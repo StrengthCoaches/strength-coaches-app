@@ -200,7 +200,7 @@
           <div>
             <h2 class="text-xl font-extrabold text-white leading-tight">Strength Coaches</h2>
             <p class="text-xs text-[#10b981] font-semibold">Entrenamiento de Fuerza Personalizado</p>
-            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.16 · 31/12</p>
+            <p id="appVersion" class="text-[11px] text-slate-500">Versión 4.17 · 31/12</p>
           </div>
         </div>
         <div class="space-y-2.5 text-sm">
@@ -3244,7 +3244,9 @@
     }));
     window.addEventListener('beforeunload', (e) => { if (draftDirty) { e.preventDefault(); e.returnValue = ''; } });
 
-    initAuth();
+    // Recién cuando cargó TODO el código: sin señal se arranca al instante y faltaban piezas de más abajo.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAuth, { once: true });
+    else initAuth();
   </script>
 
   <!-- MODAL DE WARM UP Y PLANTILLAS -->
